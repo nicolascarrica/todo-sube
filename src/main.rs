@@ -1,14 +1,14 @@
+mod map;
+mod player;
 mod tile;
 
 use macroquad::prelude::*;
+use map::{MAP_COLS, MAP_ROWS};
+use player::{Direction, Player};
 use tile::Tile;
 
 /// Size of one tile in game pixels.
 const TILE_SIZE: f32 = 16.0;
-
-/// Map size in tiles.
-const MAP_COLS: usize = 10;
-const MAP_ROWS: usize = 9;
 
 /// Virtual screen size in game pixels: 160x144, like the original Game Boy.
 const GAME_WIDTH: f32 = MAP_COLS as f32 * TILE_SIZE;
@@ -50,6 +50,29 @@ fn draw_tile(tile: Tile, x: f32, y: f32) {
     }
 }
 
+/// Placeholder player: a dark body with a light face, visible on every walkable tile.
+fn draw_player(player: Player) {
+    let x = player.column as f32 * TILE_SIZE;
+    let y = player.row as f32 * TILE_SIZE;
+    draw_rectangle(x + 3.0, y + 1.0, 10.0, 14.0, DARKEST);
+    draw_rectangle(x + 5.0, y + 3.0, 6.0, 4.0, LIGHTEST);
+}
+
+/// Returns the direction of the arrow key pressed during this frame, if any.
+fn pressed_direction() -> Option<Direction> {
+    if is_key_pressed(KeyCode::Up) {
+        Some(Direction::Up)
+    } else if is_key_pressed(KeyCode::Down) {
+        Some(Direction::Down)
+    } else if is_key_pressed(KeyCode::Left) {
+        Some(Direction::Left)
+    } else if is_key_pressed(KeyCode::Right) {
+        Some(Direction::Right)
+    } else {
+        None
+    }
+}
+
 /// Draws the virtual screen onto the window, centered and scaled by a whole number
 /// so every game pixel has the same size. The unused area stays black.
 fn draw_to_window(screen: &Texture2D) {
@@ -83,21 +106,8 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    use Tile::*;
-
-    // 9 rows of 10 columns: a small neighborhood. Kept as a visual grid, so no auto-format.
-    #[rustfmt::skip]
-    let map: [[Tile; MAP_COLS]; MAP_ROWS] = [
-        [Wall, Wall,     Wall,     Wall,     Wall,     Wall,     Wall,     Wall,     Wall,     Wall],
-        [Wall, Sidewalk, Sidewalk, Sidewalk, Sidewalk, Sidewalk, Sidewalk, Sidewalk, Sidewalk, Wall],
-        [Wall, Sidewalk, Wall,     Wall,     Wall,     Sidewalk, Grass,    Grass,    Sidewalk, Wall],
-        [Wall, Sidewalk, Wall,     Wall,     Wall,     Sidewalk, Grass,    Grass,    Sidewalk, Wall],
-        [Wall, Sidewalk, Wall,     Door,     Wall,     Sidewalk, Sidewalk, Sidewalk, Sidewalk, Wall],
-        [Wall, Street,   Street,   Street,   Street,   Street,   Street,   Street,   Street,   Wall],
-        [Wall, Sidewalk, Sidewalk, Sidewalk, Sidewalk, Sidewalk, Water,    Water,    Sidewalk, Wall],
-        [Wall, Grass,    Grass,    Grass,    Sidewalk, Sidewalk, Water,    Water,    Sidewalk, Wall],
-        [Wall, Wall,     Wall,     Wall,     Wall,     Wall,     Wall,     Wall,     Wall,     Wall],
-    ];
+    let map = map::neighborhood();
+    let mut player = Player::new(1, 5);
 
     // Off-screen canvas where the whole game is drawn at its real, small size.
     let canvas = render_target(GAME_WIDTH as u32, GAME_HEIGHT as u32);
@@ -108,6 +118,10 @@ async fn main() {
     canvas_camera.render_target = Some(canvas.clone());
 
     loop {
+        if let Some(direction) = pressed_direction() {
+            player.try_move(direction, &map);
+        }
+
         // 1. Draw the game onto the canvas, in game pixels.
         set_camera(&canvas_camera);
         clear_background(LIGHTEST);
@@ -117,6 +131,8 @@ async fn main() {
                 draw_tile(*tile, x as f32 * TILE_SIZE, y as f32 * TILE_SIZE);
             }
         }
+
+        draw_player(player);
 
         // 2. Draw the canvas onto the window, scaled up.
         set_default_camera();

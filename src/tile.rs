@@ -18,8 +18,6 @@ pub enum Tile {
 
 impl Tile {
     /// Can the player stand on this tile?
-    // Temporary allow: only the tests use this until the player can move.
-    #[allow(dead_code)]
     pub fn is_walkable(self) -> bool {
         match self {
             Tile::Street => true,
