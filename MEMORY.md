@@ -9,7 +9,7 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 ## Design decisions
 
 - **2026-12-03** — Working title: **Todo Sube** (inflation + SUBE card pun). Possible edition joke later: "Versión Blue" / "Versión Oficial".
-- **2026-12-03** — Visual style (replaces the earlier 4-color green Game Boy one): Game Boy Advance look, full color, 240×160 screen, top-down map, turn-based encounters. Art comes from a third-party pack (Nicolas does not draw); pack not chosen yet. Pack chosen: Kenney RPG Urban Pack.
+- **2026-12-03** — Visual style (replaces the earlier 4-color green Game Boy one): Game Boy Advance look, full color, 240×160 screen, top-down map, turn-based encounters. Art comes from a third-party pack (Nicolas does not draw); pack chosen: Kenney RPG Urban Pack.
 - **2026-12-03** — Theme: satire of Argentine economic life. Original content only; inspired by the feeling of "Remando en Dulce de Leche" but not copying it, and not a board game.
 - **2026-12-03** — Protagonist: a young person from a small town who just finished high school and has to get ahead.
 - **2026-12-03** — Multiple endings / routes, chosen by the player's dream:
