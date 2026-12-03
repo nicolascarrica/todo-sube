@@ -22,8 +22,8 @@ impl Player {
     }
 
     /// Moves one tile in `direction` if the destination is inside the map and walkable.
-    /// Otherwise the player stays where they are.
-    pub fn try_move(&mut self, direction: Direction, map: &Map) {
+    /// Otherwise the player stays where they are. Returns whether the player moved.
+    pub fn try_move(&mut self, direction: Direction, map: &Map) -> bool {
         // `checked_sub` returns None instead of going below zero.
         let target = match direction {
             Direction::Up => self.row.checked_sub(1).map(|row| (self.column, row)),
@@ -33,18 +33,21 @@ impl Player {
         };
 
         let Some((column, row)) = target else {
-            return;
+            return false;
         };
 
         // `get` returns None past the end of the array instead of crashing.
         let Some(tile) = map.get(row).and_then(|tiles| tiles.get(column)) else {
-            return;
+            return false;
         };
 
-        if tile.is_walkable() {
-            self.column = column;
-            self.row = row;
+        if !tile.is_walkable() {
+            return false;
         }
+
+        self.column = column;
+        self.row = row;
+        true
     }
 }
 

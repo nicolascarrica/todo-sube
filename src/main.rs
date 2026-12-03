@@ -1,7 +1,10 @@
+mod game;
 mod map;
 mod player;
+mod text;
 mod tile;
 
+use game::{Game, State};
 use macroquad::prelude::*;
 use map::{MAP_COLS, MAP_ROWS};
 use player::{Direction, Player};
@@ -84,6 +87,29 @@ fn draw_player(player: Player) {
     draw_rectangle(x + 5.0, y + 3.0, 6.0, 4.0, LIGHTEST);
 }
 
+/// Draws a dialog box over the bottom of the virtual screen.
+fn draw_dialog(message: &str) {
+    const HEIGHT: f32 = 48.0;
+    const LINE_HEIGHT: f32 = 12.0;
+    const FONT_SIZE: f32 = 16.0;
+    let top = GAME_HEIGHT - HEIGHT;
+
+    // A dark border with a light inside.
+    draw_rectangle(0.0, top, GAME_WIDTH, HEIGHT, DARKEST);
+    draw_rectangle(2.0, top + 2.0, GAME_WIDTH - 4.0, HEIGHT - 4.0, LIGHTEST);
+
+    for (index, line) in message.lines().enumerate() {
+        // The y coordinate of text is its baseline, not its top.
+        let baseline = top + 14.0 + index as f32 * LINE_HEIGHT;
+        draw_text(line, 6.0, baseline, FONT_SIZE, DARKEST);
+    }
+}
+
+/// Whether the player pressed a key that confirms or closes something.
+fn confirm_pressed() -> bool {
+    is_key_pressed(KeyCode::Z) || is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space)
+}
+
 /// Returns the direction of the arrow key pressed during this frame, if any.
 fn pressed_direction() -> Option<Direction> {
     if is_key_pressed(KeyCode::Up) {
@@ -132,8 +158,7 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    let map = map::neighborhood();
-    let mut player = Player::new(1, 5);
+    let mut game = Game::new(map::neighborhood(), Player::new(1, 5));
 
     // Off-screen canvas where the whole game is drawn at its real, small size.
     let canvas = render_target(GAME_WIDTH as u32, GAME_HEIGHT as u32);
@@ -145,7 +170,10 @@ async fn main() {
 
     loop {
         if let Some(direction) = pressed_direction() {
-            player.try_move(direction, &map);
+            game.walk(direction);
+        }
+        if confirm_pressed() {
+            game.confirm();
         }
 
         // 1. Draw the game onto the canvas, in game pixels.
@@ -153,13 +181,16 @@ async fn main() {
         clear_background(LIGHTEST);
 
         let time = get_time();
-        for (y, row) in map.iter().enumerate() {
+        for (y, row) in game.map.iter().enumerate() {
             for (x, tile) in row.iter().enumerate() {
                 draw_tile(*tile, x as f32 * TILE_SIZE, y as f32 * TILE_SIZE, time);
             }
         }
 
-        draw_player(player);
+        draw_player(game.player);
+        if let State::Reading { message } = game.state {
+            draw_dialog(message);
+        }
 
         // 2. Draw the canvas onto the window, scaled up.
         set_default_camera();

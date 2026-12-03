@@ -59,10 +59,14 @@ _None yet._
 - Concept to revisit: why logic is testable without a window (no macroquad dependency, not `#[cfg(test)]` itself).
 - Nicolas often asks the agent to write the code after a first attempt or hint; he did the `cargo add` step and the first grid drawing himself.
 
+- `src/game.rs`: `Game` + `State` (Walking / Reading), pure logic with tests. Stepping on a door opens a dialog; Z, Enter or Space closes it (2026-12-03). Reviewed and approved by Nicolas.
+- `src/text.rs`: all player-facing strings; manual line breaks, about 20 characters per line.
+
 ## Next steps
 
-1. Show a message (Rioplatense Spanish, text kept in a dedicated module) when the player steps on a `Door`.
-2. Hold a key to keep walking.
+1. Before adding a new `State`: replace `!=` / `if let` / unconditional `confirm` with exhaustive `match`.
+2. First turn-based encounter.
+3. Hold a key to keep walking.
 
 ## Open questions
 
