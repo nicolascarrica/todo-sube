@@ -13,6 +13,7 @@ pub const MENU_CHAMUYO: &str = "Chamuyo";
 pub const MENU_REBUSQUE: &str = "Rebusque";
 pub const MENU_CONTACTO: &str = "Contacto";
 pub const MENU_RESPIRAR: &str = "Respirar hondo";
+pub const MENU_TERMO: &str = "Termo";
 
 pub const CHAMUYO_HIT: &str = "Le hablás de fútbol.\n¡Se ablanda!";
 pub const CHAMUYO_MISS: &str = "Le hacés un chiste.\nNi te mira.";
@@ -20,6 +21,16 @@ pub const REBUSQUE: &str = "Sacás una fotocopia\nde la mochila.";
 pub const CONTACTO: &str = "\"Vengo de parte de\nCacho.\" ¡Efectivo!";
 pub const NO_CONTACTS: &str = "Cacho no te atiende más.";
 pub const RESPIRAR: &str = "Respirás hondo.\nRecuperás paciencia.";
+/// One line per use of the thermos, from hot to almost cold.
+pub const THERMOS_SIPS: [&str; 3] = [
+    "Te cebás un mate.
+¡Está en su punto!",
+    "Otro mate.
+Ya está medio tibio.",
+    "Un mate lavado y frío.
+Algo es algo.",
+];
+pub const THERMOS_COLD: &str = "El termo está helado.";
 
 pub const CLERK_PHOTOCOPY: &str = "\"Falta una fotocopia.\"";
 pub const CLERK_SYSTEM: &str = "\"Se cayó el sistema.\"";

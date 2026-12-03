@@ -185,12 +185,15 @@ impl TileSheet {
         match fight.phase {
             Phase::Choosing => {
                 for (index, action) in Action::ALL.iter().enumerate() {
-                    let baseline = 110.0 + index as f32 * 13.0;
+                    let baseline = 109.0 + index as f32 * 12.0;
                     if index == fight.cursor {
                         draw_rectangle(10.0, baseline - 7.0, 5.0, 5.0, DIALOG_BORDER);
                     }
-                    let used = *action == Action::Contacto && fight.contact_used;
-                    let color = if used { GRAY } else { DIALOG_BORDER };
+                    let color = if fight.is_available(*action) {
+                        DIALOG_BORDER
+                    } else {
+                        GRAY
+                    };
                     draw_text(action.label(), 22.0, baseline, 16.0, color);
                 }
             }

@@ -53,7 +53,7 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 - Logic (no macroquad, unit tested): `tile.rs`, `map.rs` (15×10 hardcoded neighborhood), `player.rs` (position in tiles + `facing`), `game.rs` (`State`: Walking / Reading, handled with exhaustive `match`, no `_`). `text.rs` holds player-facing strings.
 - Drawing: `render.rs` (240×160 canvas scaled by a whole number, Kenney sheet `tilemap_packed.png`, 27 columns, embedded with `include_bytes!`, animated waves, dialog box). `main.rs` has input and the loop.
 - Smooth walking (0.22 s per tile, hold a key to keep going, 2 leg frames) lives in `game.rs` (`Step`, `update`). `render.rs` picks building, lawn and pond edges from neighboring tiles. `Tile::Tree` surrounds the map.
-- First encounter in `encounter.rs` (pure logic, rolls passed in): paperwork clerk, Patience 20 vs Paperwork 24; actions Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+7). Door greeting starts it; winning marks the paperwork done, losing allows retry. Balance untested by a player. Committed at Nicolas's request (2026-12-03).
+- First encounter in `encounter.rs` (pure logic, rolls passed in): paperwork clerk, Patience 20 vs Paperwork 24; actions Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+4), Termo (+10, +6, +2, then cold and costs no turn; resets each fight; committed). Door greeting starts it; winning marks the paperwork done, losing allows retry. Balance untested by a player. Committed at Nicolas's request (2026-12-03).
 - Door opens a dialog; Z, Enter or Space closes it.
 - Protagonist choice (boy / girl / selectable) not decided; using the first Kenney character.
 - Kenney art and smooth walking approved by Nicolas and committed. Previous text sprites were replaced (copy in `target/backup/`).
@@ -64,6 +64,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 1. (done) Movement and houses approved.
 2. Tune encounter balance with Nicolas's feedback; then juice (animated bars, shake, transition), the thermos item or money and inflation.
 3. Bigger map with a camera, more props.
+
+- Interview practice: Nicolas is not yet sure why randomness is passed into `act`, or why `Action::ALL` is not checked by the compiler. Revisit.
 
 ## Open questions
 

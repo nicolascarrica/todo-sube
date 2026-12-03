@@ -10,7 +10,9 @@ const REBUSQUE_DAMAGE: u32 = 4;
 const CHAMUYO_DAMAGE: u32 = 8;
 const CHAMUYO_CHANCE: u32 = 60;
 const CONTACTO_DAMAGE: u32 = 12;
-const RESPIRAR_HEAL: u32 = 7;
+const RESPIRAR_HEAL: u32 = 4;
+/// Patience restored by each use of the thermos: it gets colder every time.
+const THERMOS_HEALS: [u32; 3] = [10, 6, 2];
 
 /// What the player can do on their turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,17 +23,20 @@ pub enum Action {
     Rebusque,
     /// Very strong, only once.
     Contacto,
-    /// Recovers patience.
+    /// Recovers a little patience.
     Respirar,
+    /// Recovers a lot at first, less each time, until it is cold.
+    Termo,
 }
 
 impl Action {
     /// In the order they appear in the menu.
-    pub const ALL: [Action; 4] = [
+    pub const ALL: [Action; 5] = [
         Action::Chamuyo,
         Action::Rebusque,
         Action::Contacto,
         Action::Respirar,
+        Action::Termo,
     ];
 
     pub fn label(self) -> &'static str {
@@ -40,6 +45,7 @@ impl Action {
             Action::Rebusque => text::MENU_REBUSQUE,
             Action::Contacto => text::MENU_CONTACTO,
             Action::Respirar => text::MENU_RESPIRAR,
+            Action::Termo => text::MENU_TERMO,
         }
     }
 }
@@ -67,6 +73,7 @@ pub struct Encounter {
     pub patience: u32,
     pub paperwork: u32,
     pub contact_used: bool,
+    pub thermos_uses: usize,
     /// Highlighted menu entry, as an index into `Action::ALL`.
     pub cursor: usize,
     pub phase: Phase,
@@ -78,6 +85,7 @@ impl Encounter {
             patience: MAX_PATIENCE,
             paperwork: MAX_PAPERWORK,
             contact_used: false,
+            thermos_uses: 0,
             cursor: 0,
             phase: Phase::Choosing,
         }
@@ -89,6 +97,15 @@ impl Encounter {
 
     pub fn cursor_down(&mut self) {
         self.cursor = (self.cursor + 1) % Action::ALL.len();
+    }
+
+    /// Whether choosing `action` would still do something.
+    pub fn is_available(&self, action: Action) -> bool {
+        match action {
+            Action::Chamuyo | Action::Rebusque | Action::Respirar => true,
+            Action::Contacto => !self.contact_used,
+            Action::Termo => self.thermos_uses < THERMOS_HEALS.len(),
+        }
     }
 
     /// Plays one turn. `player_roll` and `clerk_roll` are random numbers from 0 to 99.
@@ -103,12 +120,13 @@ impl Encounter {
                 self.advance_paperwork(REBUSQUE_DAMAGE);
                 text::REBUSQUE
             }
-            Action::Contacto if self.contact_used => {
-                // Not a turn: the clerk does not get to answer.
-                self.phase = Phase::Report {
-                    player: text::NO_CONTACTS,
-                    clerk: None,
-                };
+            // Not a turn: the clerk does not get to answer.
+            Action::Contacto if !self.is_available(action) => {
+                self.report_without_turn(text::NO_CONTACTS);
+                return;
+            }
+            Action::Termo if !self.is_available(action) => {
+                self.report_without_turn(text::THERMOS_COLD);
                 return;
             }
             Action::Contacto => {
@@ -117,8 +135,14 @@ impl Encounter {
                 text::CONTACTO
             }
             Action::Respirar => {
-                self.patience = (self.patience + RESPIRAR_HEAL).min(MAX_PATIENCE);
+                self.restore_patience(RESPIRAR_HEAL);
                 text::RESPIRAR
+            }
+            Action::Termo => {
+                let uses = self.thermos_uses;
+                self.thermos_uses += 1;
+                self.restore_patience(THERMOS_HEALS[uses]);
+                text::THERMOS_SIPS[uses]
             }
         };
 
@@ -150,6 +174,17 @@ impl Encounter {
         } else {
             None
         }
+    }
+
+    fn report_without_turn(&mut self, line: &'static str) {
+        self.phase = Phase::Report {
+            player: line,
+            clerk: None,
+        };
+    }
+
+    fn restore_patience(&mut self, amount: u32) {
+        self.patience = (self.patience + amount).min(MAX_PATIENCE);
     }
 
     fn advance_paperwork(&mut self, amount: u32) {
@@ -192,6 +227,26 @@ mod tests {
         let mut fight = Encounter::new();
         fight.act(Action::Respirar, 0, 0);
         assert!(fight.patience <= MAX_PATIENCE);
+    }
+
+    #[test]
+    fn the_thermos_heals_less_each_time() {
+        let mut fight = Encounter::new();
+        for heal in THERMOS_HEALS {
+            fight.patience = 1;
+            fight.act(Action::Termo, 0, 0);
+            assert_eq!(fight.patience, 1 + heal - 3); // The clerk answers with 3 damage.
+        }
+    }
+
+    #[test]
+    fn a_cold_thermos_does_nothing_and_costs_no_turn() {
+        let mut fight = Encounter::new();
+        fight.thermos_uses = THERMOS_HEALS.len();
+        fight.patience = 5;
+        fight.act(Action::Termo, 0, 0);
+        assert_eq!(fight.patience, 5);
+        assert!(!fight.is_available(Action::Termo));
     }
 
     #[test]
