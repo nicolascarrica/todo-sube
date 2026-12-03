@@ -1,7 +1,15 @@
+use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::map::Map;
 use crate::player::{Direction, Player};
 use crate::text;
 use crate::tile::Tile;
+
+/// What happens when a dialog is closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Then {
+    Walk,
+    Fight,
+}
 
 /// What the game is doing right now. Each state accepts different input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -9,7 +17,9 @@ pub enum State {
     /// The player moves around the map.
     Walking,
     /// A dialog box is open; the player cannot move until it is closed.
-    Reading { message: &'static str },
+    Reading { message: &'static str, then: Then },
+    /// A turn-based encounter takes over the screen.
+    Fighting(Encounter),
 }
 
 /// Time it takes to walk from one tile to the next.
@@ -30,6 +40,7 @@ pub struct Game {
     pub state: State,
     step: Option<Step>,
     steps_taken: u32,
+    paperwork_done: bool,
 }
 
 impl Game {
@@ -40,6 +51,7 @@ impl Game {
             state: State::Walking,
             step: None,
             steps_taken: 0,
+            paperwork_done: false,
         }
     }
 
@@ -47,7 +59,7 @@ impl Game {
     pub fn walk(&mut self, direction: Direction) {
         match self.state {
             State::Walking => {}
-            State::Reading { .. } => return,
+            State::Reading { .. } | State::Fighting(_) => return,
         }
         if self.step.is_some() {
             return;
@@ -77,8 +89,16 @@ impl Game {
 
         // React only on arrival, so bumping a wall while on a door does nothing.
         if self.map[self.player.row][self.player.column] == Tile::Door {
-            self.state = State::Reading {
-                message: text::DOOR_CLOSED,
+            self.state = if self.paperwork_done {
+                State::Reading {
+                    message: text::DOOR_DONE,
+                    then: Then::Walk,
+                }
+            } else {
+                State::Reading {
+                    message: text::DOOR_GREETING,
+                    then: Then::Fight,
+                }
             };
         }
     }
@@ -106,12 +126,52 @@ impl Game {
         }
     }
 
-    /// Handles the confirm key: closes the dialog, if there is one.
-    pub fn confirm(&mut self) {
-        match self.state {
-            State::Reading { .. } => self.state = State::Walking,
-            State::Walking => {}
+    /// Moves the menu cursor during an encounter.
+    pub fn navigate(&mut self, direction: Direction) {
+        match &mut self.state {
+            State::Walking | State::Reading { .. } => {}
+            State::Fighting(fight) => match (fight.phase, direction) {
+                (Phase::Choosing, Direction::Up) => fight.cursor_up(),
+                (Phase::Choosing, Direction::Down) => fight.cursor_down(),
+                (Phase::Choosing, Direction::Left | Direction::Right) => {}
+                (Phase::Report { .. }, _) => {}
+            },
         }
+    }
+
+    /// Handles the confirm key. `rolls` are two random numbers from 0 to 99,
+    /// used if confirming plays a turn.
+    pub fn confirm(&mut self, rolls: (u32, u32)) {
+        match &mut self.state {
+            State::Walking => {}
+            State::Reading { then, .. } => {
+                self.state = match then {
+                    Then::Walk => State::Walking,
+                    Then::Fight => State::Fighting(Encounter::new()),
+                };
+            }
+            State::Fighting(fight) => match fight.phase {
+                Phase::Choosing => fight.act(Action::ALL[fight.cursor], rolls.0, rolls.1),
+                Phase::Report { .. } => match fight.result() {
+                    None => fight.phase = Phase::Choosing,
+                    Some(outcome) => self.finish_fight(outcome),
+                },
+            },
+        }
+    }
+
+    fn finish_fight(&mut self, outcome: Outcome) {
+        let message = match outcome {
+            Outcome::Won => {
+                self.paperwork_done = true;
+                text::WON
+            }
+            Outcome::Lost => text::LOST,
+        };
+        self.state = State::Reading {
+            message,
+            then: Then::Walk,
+        };
     }
 }
 
@@ -132,8 +192,11 @@ mod tests {
     }
 
     const READING: State = State::Reading {
-        message: text::DOOR_CLOSED,
+        message: text::DOOR_GREETING,
+        then: Then::Fight,
     };
+
+    const NO_ROLLS: (u32, u32) = (0, 0);
 
     #[test]
     fn the_door_dialog_opens_only_on_arrival() {
@@ -184,7 +247,11 @@ mod tests {
     fn confirm_closes_the_dialog_and_allows_walking() {
         let mut game = game_below_door();
         full_step(&mut game, Direction::Up);
-        game.confirm();
+        game.state = State::Reading {
+            message: text::DOOR_DONE,
+            then: Then::Walk,
+        };
+        game.confirm(NO_ROLLS);
         full_step(&mut game, Direction::Down);
         assert_eq!(game.state, State::Walking);
         assert_eq!(game.player.position(), (3, 5));
@@ -194,8 +261,37 @@ mod tests {
     fn bumping_a_wall_from_a_door_does_not_reopen_the_dialog() {
         let mut game = game_below_door();
         full_step(&mut game, Direction::Up);
-        game.confirm();
+        game.state = State::Walking;
         full_step(&mut game, Direction::Up); // There is a wall above the door.
         assert_eq!(game.state, State::Walking);
+    }
+
+    #[test]
+    fn closing_the_greeting_starts_the_fight() {
+        let mut game = game_below_door();
+        full_step(&mut game, Direction::Up);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Fighting(Encounter::new()));
+    }
+
+    #[test]
+    fn winning_marks_the_paperwork_as_done() {
+        let mut game = game_below_door();
+        let mut fight = Encounter::new();
+        fight.paperwork = 1;
+        fight.cursor = 1; // Rebusque never fails.
+        game.state = State::Fighting(fight);
+        game.confirm(NO_ROLLS); // Play the turn.
+        game.confirm(NO_ROLLS); // Close the report.
+        game.confirm(NO_ROLLS); // Close the victory message.
+        assert_eq!(game.state, State::Walking);
+        full_step(&mut game, Direction::Up);
+        assert_eq!(
+            game.state,
+            State::Reading {
+                message: text::DOOR_DONE,
+                then: Then::Walk
+            }
+        );
     }
 }

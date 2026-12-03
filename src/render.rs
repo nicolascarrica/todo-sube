@@ -4,8 +4,10 @@
 
 use macroquad::prelude::*;
 
+use crate::encounter::{Action, Encounter, Phase, MAX_PAPERWORK, MAX_PATIENCE};
 use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
+use crate::text;
 use crate::tile::Tile;
 
 /// Size of one tile in game pixels.
@@ -38,12 +40,16 @@ const PLAYER_LEFT: usize = 23;
 const PLAYER_DOWN: usize = 24;
 const PLAYER_UP: usize = 25;
 const PLAYER_RIGHT: usize = 26;
+const CLERK: usize = 240;
 
 /// How many animation steps the water advances per second.
 const WAVE_STEPS_PER_SECOND: f64 = 2.0;
 
 const DIALOG_BORDER: Color = Color::new(0.17, 0.18, 0.26, 1.0);
 const DIALOG_FILL: Color = Color::new(0.96, 0.96, 0.93, 1.0);
+const ENCOUNTER_BACKGROUND: Color = Color::new(0.74, 0.82, 0.86, 1.0);
+const COUNTER: Color = Color::new(0.55, 0.37, 0.25, 1.0);
+const METER: Color = Color::new(0.25, 0.75, 0.45, 1.0);
 const FOAM: Color = Color::new(1.0, 1.0, 1.0, 0.6);
 
 /// The image that holds every tile and character.
@@ -62,6 +68,11 @@ impl TileSheet {
 
     /// Draws the tile at `index` with its top-left corner at (x, y).
     fn draw(&self, index: usize, x: f32, y: f32) {
+        self.draw_scaled(index, x, y, 1.0);
+    }
+
+    /// Like `draw`, but `scale` times bigger.
+    fn draw_scaled(&self, index: usize, x: f32, y: f32, scale: f32) {
         let column = (index % SHEET_COLUMNS) as f32;
         let row = (index / SHEET_COLUMNS) as f32;
         let source = Rect::new(column * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
@@ -72,6 +83,7 @@ impl TileSheet {
             WHITE, // White means "no tint".
             DrawTextureParams {
                 source: Some(source),
+                dest_size: Some(vec2(TILE_SIZE * scale, TILE_SIZE * scale)),
                 ..Default::default()
             },
         );
@@ -155,6 +167,61 @@ impl TileSheet {
         let y = (position.1 * TILE_SIZE).round();
         self.draw(index, x, y);
     }
+
+    /// Draws the whole encounter screen.
+    pub fn draw_encounter(&self, fight: &Encounter) {
+        draw_rectangle(0.0, 0.0, GAME_WIDTH, GAME_HEIGHT, ENCOUNTER_BACKGROUND);
+
+        // The clerk, behind a counter.
+        self.draw_scaled(CLERK, 168.0, 16.0, 3.0);
+        draw_rectangle(152.0, 55.0, 80.0, 9.0, COUNTER);
+        // The player, seen from behind.
+        self.draw_scaled(PLAYER_UP, 24.0, 48.0, 3.0);
+
+        draw_bar(text::PAPERWORK, fight.paperwork, MAX_PAPERWORK, 8.0, 8.0);
+        draw_bar(text::PATIENCE, fight.patience, MAX_PATIENCE, 128.0, 68.0);
+
+        draw_box(96.0);
+        match fight.phase {
+            Phase::Choosing => {
+                for (index, action) in Action::ALL.iter().enumerate() {
+                    let baseline = 110.0 + index as f32 * 13.0;
+                    if index == fight.cursor {
+                        draw_rectangle(10.0, baseline - 7.0, 5.0, 5.0, DIALOG_BORDER);
+                    }
+                    let used = *action == Action::Contacto && fight.contact_used;
+                    let color = if used { GRAY } else { DIALOG_BORDER };
+                    draw_text(action.label(), 22.0, baseline, 16.0, color);
+                }
+            }
+            Phase::Report { player, clerk } => {
+                let lines = player.lines().chain(clerk.into_iter().flat_map(str::lines));
+                for (index, line) in lines.enumerate() {
+                    draw_text(line, 8.0, 112.0 + index as f32 * 13.0, 16.0, DIALOG_BORDER);
+                }
+            }
+        }
+    }
+}
+
+/// A titled meter, such as the player's patience.
+fn draw_bar(title: &str, value: u32, max: u32, x: f32, y: f32) {
+    const WIDTH: f32 = 104.0;
+    draw_rectangle(x, y, WIDTH, 26.0, DIALOG_BORDER);
+    draw_rectangle(x + 1.0, y + 1.0, WIDTH - 2.0, 24.0, DIALOG_FILL);
+    let label = format!("{title} {value}");
+    draw_text(&label, x + 4.0, y + 11.0, 16.0, DIALOG_BORDER);
+    let full = WIDTH - 8.0;
+    draw_rectangle(x + 4.0, y + 16.0, full, 6.0, DIALOG_BORDER);
+    let filled = (full * value as f32 / max as f32).round();
+    draw_rectangle(x + 4.0, y + 16.0, filled, 6.0, METER);
+}
+
+/// A framed box from `top` to the bottom of the screen.
+fn draw_box(top: f32) {
+    let height = GAME_HEIGHT - top;
+    draw_rectangle(0.0, top, GAME_WIDTH, height, DIALOG_BORDER);
+    draw_rectangle(2.0, top + 2.0, GAME_WIDTH - 4.0, height - 4.0, DIALOG_FILL);
 }
 
 fn is_building(tile: Tile) -> bool {
@@ -235,9 +302,7 @@ pub fn draw_dialog(message: &str) {
     const FONT_SIZE: f32 = 16.0;
     let top = GAME_HEIGHT - HEIGHT;
 
-    // A dark border with a light inside.
-    draw_rectangle(0.0, top, GAME_WIDTH, HEIGHT, DIALOG_BORDER);
-    draw_rectangle(2.0, top + 2.0, GAME_WIDTH - 4.0, HEIGHT - 4.0, DIALOG_FILL);
+    draw_box(top);
 
     for (index, line) in message.lines().enumerate() {
         // The y coordinate of text is its baseline, not its top.

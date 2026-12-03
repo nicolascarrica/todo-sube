@@ -1,3 +1,4 @@
+mod encounter;
 mod game;
 mod map;
 mod player;
@@ -7,6 +8,7 @@ mod tile;
 
 use game::{Game, State};
 use macroquad::prelude::*;
+use macroquad::rand;
 use player::{Direction, Player};
 use render::{TileSheet, GAME_HEIGHT, GAME_WIDTH};
 
@@ -18,19 +20,29 @@ fn confirm_pressed() -> bool {
     is_key_pressed(KeyCode::Z) || is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space)
 }
 
-/// Returns the arrow key being used. A key pressed during this frame wins over held ones.
-fn direction_input() -> Option<Direction> {
-    const ARROWS: [(KeyCode, Direction); 4] = [
-        (KeyCode::Up, Direction::Up),
-        (KeyCode::Down, Direction::Down),
-        (KeyCode::Left, Direction::Left),
-        (KeyCode::Right, Direction::Right),
-    ];
+const ARROWS: [(KeyCode, Direction); 4] = [
+    (KeyCode::Up, Direction::Up),
+    (KeyCode::Down, Direction::Down),
+    (KeyCode::Left, Direction::Left),
+    (KeyCode::Right, Direction::Right),
+];
+
+/// The arrow key pressed during this frame, if any.
+fn pressed_arrow() -> Option<Direction> {
     ARROWS
         .iter()
         .find(|(key, _)| is_key_pressed(*key))
-        .or_else(|| ARROWS.iter().find(|(key, _)| is_key_down(*key)))
         .map(|(_, direction)| *direction)
+}
+
+/// The arrow key being used to walk. A new press wins over held keys.
+fn direction_input() -> Option<Direction> {
+    pressed_arrow().or_else(|| {
+        ARROWS
+            .iter()
+            .find(|(key, _)| is_key_down(*key))
+            .map(|(_, direction)| *direction)
+    })
 }
 
 fn window_conf() -> Conf {
@@ -46,6 +58,7 @@ fn window_conf() -> Conf {
 async fn main() {
     let mut game = Game::new(map::neighborhood(), Player::new(1, 5));
     let sheet = TileSheet::load();
+    rand::srand(macroquad::miniquad::date::now() as u64);
 
     // Off-screen canvas where the whole game is drawn at its real, small size.
     let canvas = render_target(GAME_WIDTH as u32, GAME_HEIGHT as u32);
@@ -60,8 +73,12 @@ async fn main() {
         if let Some(direction) = direction_input() {
             game.walk(direction);
         }
+        // Menus react to new presses only, not to held keys.
+        if let Some(direction) = pressed_arrow() {
+            game.navigate(direction);
+        }
         if confirm_pressed() {
-            game.confirm();
+            game.confirm((rand::gen_range(0, 100), rand::gen_range(0, 100)));
         }
 
         // 1. Draw the game onto the canvas, in game pixels.
@@ -82,7 +99,8 @@ async fn main() {
         );
         match game.state {
             State::Walking => {}
-            State::Reading { message } => render::draw_dialog(message),
+            State::Reading { message, .. } => render::draw_dialog(message),
+            State::Fighting(fight) => sheet.draw_encounter(&fight),
         }
 
         // 2. Draw the canvas onto the window, scaled up.
