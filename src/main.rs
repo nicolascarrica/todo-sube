@@ -1,5 +1,9 @@
 use macroquad::prelude::*;
 
+// Temporary allow: nothing uses Tile outside the tests yet.
+#[allow(dead_code)]
+mod tile;
+
 // Classic Game Boy palette, from darkest to lightest.
 const GB_DARKEST: Color = Color::new(15.0 / 255.0, 56.0 / 255.0, 15.0 / 255.0, 1.0);
 const GB_DARK: Color = Color::new(48.0 / 255.0, 98.0 / 255.0, 48.0 / 255.0, 1.0);
