@@ -50,12 +50,16 @@ _None yet._
 ## Current status
 
 - Rust stable 1.100.1 is the default toolchain (was an old nightly before; switched 2026-12-03). `rust-analyzer` VS Code extension had to be updated/restarted to read proc-macro metadata from the newer rustc.
-- Project created. `macroquad` 0.4.16 added. `src/main.rs` opens a window, clears it with the Game Boy palette (4 `const` colors) and draws 3 temporary squares to show the palette.
+- Project created, `macroquad` 0.4.16.
+- `src/tile.rs`: `Tile` enum (Street, Sidewalk, Grass, Wall, Water, Door) with `is_walkable` and unit tests. Pure logic, no macroquad. Wall and Water block; Door is walkable so it can trigger events later (2026-12-03).
+- `src/main.rs`: hardcoded 10×9 map with placeholder shapes, drawn on a 160×144 render target and scaled to the window by a whole number (letterboxed).
+- Temporary `#[allow(dead_code)]` on `is_walkable`; remove when the player moves.
+- Nicolas often asks the agent to write the code after a first attempt or hint; he did the `cargo add` step and the first grid drawing himself.
 
 ## Next steps
 
-1. Draw a tile grid map (16×16 tiles). Decide how to model tile types (probably an `enum`).
-2. Move the player with the arrow keys.
+1. Add a player on the map and move it tile by tile with the arrow keys, using `is_walkable` (put movement rules in a logic module with tests).
+2. Move the map out of `main.rs` into its own module.
 
 ## Open questions
 
