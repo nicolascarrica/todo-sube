@@ -1,3 +1,4 @@
+mod camera;
 mod encounter;
 mod errand;
 mod game;
@@ -8,7 +9,7 @@ mod text;
 mod tile;
 mod wallet;
 
-use game::{Game, State, NEIGHBOR};
+use game::{Game, State, NEIGHBOR, START};
 use macroquad::prelude::*;
 use macroquad::rand;
 use player::{Direction, Player};
@@ -58,17 +59,13 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    let mut game = Game::new(map::neighborhood(), Player::new(1, 5));
+    let mut game = Game::new(map::neighborhood(), Player::new(START.0, START.1));
     let sheet = TileSheet::load();
     rand::srand(macroquad::miniquad::date::now() as u64);
 
     // Off-screen canvas where the whole game is drawn at its real, small size.
     let canvas = render_target(GAME_WIDTH as u32, GAME_HEIGHT as u32);
     canvas.texture.set_filter(FilterMode::Nearest); // Keep pixels sharp when scaling.
-
-    let mut canvas_camera =
-        Camera2D::from_display_rect(Rect::new(0.0, 0.0, GAME_WIDTH, GAME_HEIGHT));
-    canvas_camera.render_target = Some(canvas.clone());
 
     loop {
         game.update(get_frame_time());
@@ -83,23 +80,21 @@ async fn main() {
             game.confirm((rand::gen_range(0, 100), rand::gen_range(0, 100)));
         }
 
-        // 1. Draw the game onto the canvas, in game pixels.
-        set_camera(&canvas_camera);
+        // 1. Draw the world onto the canvas, in game pixels, following the player.
+        let position = game.visual_position();
+        set_camera(&render::world_camera(&canvas, position));
         clear_background(BLACK);
-
-        let time = get_time();
-        for (row, tiles) in game.map.iter().enumerate() {
-            for (column, tile) in tiles.iter().enumerate() {
-                sheet.draw_tile(&game.map, *tile, column, row, time);
-            }
-        }
-
-        sheet.draw_neighbor(NEIGHBOR);
-        sheet.draw_player(
+        sheet.draw_world(
+            &game.map,
+            NEIGHBOR,
             game.player.facing,
-            game.visual_position(),
+            position,
             game.walk_frame(),
+            get_time(),
         );
+
+        // 2. Draw what stays fixed on screen: money, dialogs and encounters.
+        set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
         render::draw_money(game.wallet.balance());
         match game.state {
             State::Walking => {}
@@ -107,7 +102,7 @@ async fn main() {
             State::Fighting(fight) => sheet.draw_encounter(&fight),
         }
 
-        // 2. Draw the canvas onto the window, scaled up.
+        // 3. Draw the canvas onto the window, scaled up.
         set_default_camera();
         clear_background(BLACK);
         render::draw_to_window(&canvas.texture);

@@ -3,7 +3,7 @@ use crate::errand::Errand;
 use crate::map::Map;
 use crate::player::{Direction, Player};
 use crate::text;
-use crate::tile::Tile;
+use crate::tile::{Place, Tile};
 use crate::wallet::Wallet;
 
 /// What happens when a dialog is closed.
@@ -28,7 +28,9 @@ pub enum State {
 const STEP_SECONDS: f32 = 0.22;
 
 /// Where the neighbor stands, as (column, row).
-pub const NEIGHBOR: (usize, usize) = (8, 4);
+pub const NEIGHBOR: (usize, usize) = (19, 5);
+/// Where the player starts: just outside home.
+pub const START: (usize, usize) = (5, 5);
 /// What the neighbor pays for the errand, in pesos.
 const ERRAND_PAY: u32 = 5000;
 
@@ -102,16 +104,21 @@ impl Game {
         self.steps_taken += 1;
 
         // React only on arrival, so bumping a wall while on a door does nothing.
-        if self.map[self.player.row][self.player.column] == Tile::Door {
-            self.arrive_at_door();
+        if let Tile::Door(place) = self.map[self.player.row][self.player.column] {
+            self.arrive_at(place);
         }
     }
 
-    fn arrive_at_door(&mut self) {
-        let (message, then) = match self.errand {
-            Errand::NotOffered => (text::DOOR_NOTHING, Then::Walk),
-            Errand::Accepted => (text::DOOR_GREETING, Then::Fight),
-            Errand::Stamped | Errand::Paid => (text::DOOR_DONE, Then::Walk),
+    fn arrive_at(&mut self, place: Place) {
+        let (message, then) = match place {
+            Place::Home => (text::HOME, Then::Walk),
+            Place::Kiosk => (text::KIOSK, Then::Walk),
+            Place::Bank => (text::BANK, Then::Walk),
+            Place::PaperworkWindow => match self.errand {
+                Errand::NotOffered => (text::DOOR_NOTHING, Then::Walk),
+                Errand::Accepted => (text::DOOR_GREETING, Then::Fight),
+                Errand::Stamped | Errand::Paid => (text::DOOR_DONE, Then::Walk),
+            },
         };
         self.state = State::Reading { message, then };
     }
@@ -217,18 +224,18 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::neighborhood;
+    use crate::map::test_map;
 
     /// A game with the player standing just below the door.
     fn game_below_door() -> Game {
-        let mut game = Game::new(neighborhood(), Player::new(3, 5));
+        let mut game = Game::new(test_map(), Player::new(3, 5));
         game.errand = Errand::Accepted;
         game
     }
 
     /// A game with the player just left of the neighbor.
     fn game_next_to_neighbor() -> Game {
-        let mut game = Game::new(neighborhood(), Player::new(7, 4));
+        let mut game = Game::new(test_map(), Player::new(NEIGHBOR.0 - 1, NEIGHBOR.1));
         game.player.facing = Direction::Right;
         game
     }
@@ -237,7 +244,7 @@ mod tests {
     fn the_neighbor_blocks_the_way() {
         let mut game = game_next_to_neighbor();
         full_step(&mut game, Direction::Right);
-        assert_eq!(game.player.position(), (7, 4));
+        assert_eq!(game.player.position(), (NEIGHBOR.0 - 1, NEIGHBOR.1));
     }
 
     #[test]

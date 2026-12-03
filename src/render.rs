@@ -4,18 +4,19 @@
 
 use macroquad::prelude::*;
 
+use crate::camera::camera_start;
 use crate::encounter::{Action, Encounter, Phase, MAX_PAPERWORK, MAX_PATIENCE};
 use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
 use crate::text;
-use crate::tile::Tile;
+use crate::tile::{Facade, Place, Prop, Tile};
 
 /// Size of one tile in game pixels.
 const TILE_SIZE: f32 = 16.0;
 
 /// Virtual screen size in game pixels: 240x160, like the Game Boy Advance.
-pub const GAME_WIDTH: f32 = MAP_COLS as f32 * TILE_SIZE;
-pub const GAME_HEIGHT: f32 = MAP_ROWS as f32 * TILE_SIZE;
+pub const GAME_WIDTH: f32 = 240.0;
+pub const GAME_HEIGHT: f32 = 160.0;
 
 /// Number of tiles in each row of the tile sheet.
 const SHEET_COLUMNS: usize = 27;
@@ -23,8 +24,17 @@ const SHEET_COLUMNS: usize = 27;
 // Positions in the tile sheet, counted left to right, top to bottom, starting at 0.
 const STREET: usize = 441;
 const SIDEWALK: usize = 36;
+const LANE: usize = 433;
+const CROSSWALK: usize = 432;
 const TREE: usize = 238;
 const DOOR: usize = 339;
+// Props. Tall ones also use the tile right above in the sheet.
+const LAMP: usize = 191;
+const BENCH: usize = 381;
+const BIN: usize = 279;
+const BUS_STOP: usize = 195;
+const YELLOW_CAR: usize = 422;
+const RED_CAR: usize = 476;
 // Top-left tile of a 3x3 block: corners, edges and center.
 const LAWN_BLOCK: usize = 0;
 const POND_BLOCK: usize = 170;
@@ -90,14 +100,49 @@ impl TileSheet {
         );
     }
 
-    /// Draws one map cell. The map is needed because edges depend on the neighbors.
-    /// `time` is the seconds since the game started.
-    pub fn draw_tile(&self, map: &Map, tile: Tile, column: usize, row: usize, time: f64) {
+    /// Draws the whole neighborhood and the people in it, back to front, so that
+    /// tall things cover whoever stands behind them.
+    pub fn draw_world(
+        &self,
+        map: &Map,
+        neighbor: (usize, usize),
+        facing: Direction,
+        position: (f32, f32),
+        frame: usize,
+        time: f64,
+    ) {
+        for (row, tiles) in map.iter().enumerate() {
+            for (column, tile) in tiles.iter().enumerate() {
+                self.draw_ground(map, *tile, column, row, time);
+            }
+        }
+
+        let player_row = position.1.round() as usize;
+        for (row, tiles) in map.iter().enumerate() {
+            for (column, tile) in tiles.iter().enumerate() {
+                self.draw_object(*tile, column, row);
+            }
+            if row == neighbor.1 {
+                self.draw_neighbor(neighbor);
+            }
+            if row == player_row {
+                self.draw_player(facing, position, frame);
+            }
+        }
+
+        draw_signs(map);
+    }
+
+    /// Draws the flat part of a cell. The map is needed because edges depend on the
+    /// neighbors. `time` is the seconds since the game started.
+    fn draw_ground(&self, map: &Map, tile: Tile, column: usize, row: usize, time: f64) {
         let x = column as f32 * TILE_SIZE;
         let y = row as f32 * TILE_SIZE;
         match tile {
             Tile::Street => self.draw(STREET, x, y),
-            Tile::Sidewalk => self.draw(SIDEWALK, x, y),
+            Tile::Lane => self.draw(LANE, x, y),
+            Tile::Crosswalk => self.draw(CROSSWALK, x, y),
+            Tile::Sidewalk | Tile::Tree => self.draw(SIDEWALK, x, y),
             Tile::Grass => {
                 self.draw(SIDEWALK, x, y); // Shows through the rounded corners.
                 self.draw_area(map, LAWN_BLOCK, column, row);
@@ -107,12 +152,44 @@ impl TileSheet {
                 self.draw_area(map, POND_BLOCK, column, row);
                 draw_waves(x, y, time);
             }
-            Tile::Tree => {
-                self.draw(SIDEWALK, x, y);
-                self.draw(TREE, x, y);
-            }
-            Tile::Wall | Tile::Door => self.draw_building(map, column, row),
+            Tile::Wall(_) | Tile::Door(_) => self.draw_building(map, column, row),
+            Tile::Prop(prop) => match prop {
+                // Cars are parked on the street, the rest stands on the sidewalk.
+                Prop::YellowCar | Prop::RedCar => self.draw(STREET, x, y),
+                Prop::Lamp | Prop::Bench | Prop::Bin | Prop::BusStop => self.draw(SIDEWALK, x, y),
+            },
         }
+    }
+
+    /// Draws whatever stands on top of a cell.
+    fn draw_object(&self, tile: Tile, column: usize, row: usize) {
+        let x = column as f32 * TILE_SIZE;
+        let y = row as f32 * TILE_SIZE;
+        match tile {
+            Tile::Tree => self.draw(TREE, x, y),
+            Tile::Prop(prop) => match prop {
+                Prop::Bench => self.draw(BENCH, x, y),
+                Prop::Bin => self.draw(BIN, x, y),
+                Prop::Lamp => self.draw_tall(LAMP, x, y),
+                Prop::BusStop => self.draw_tall(BUS_STOP, x, y),
+                Prop::YellowCar => self.draw_tall(YELLOW_CAR, x, y),
+                Prop::RedCar => self.draw_tall(RED_CAR, x, y),
+            },
+            Tile::Street
+            | Tile::Lane
+            | Tile::Crosswalk
+            | Tile::Sidewalk
+            | Tile::Grass
+            | Tile::Water
+            | Tile::Wall(_)
+            | Tile::Door(_) => {}
+        }
+    }
+
+    /// Draws something two tiles tall whose bottom half is at `index` in the sheet.
+    fn draw_tall(&self, index: usize, x: f32, y: f32) {
+        self.draw(index - SHEET_COLUMNS, x, y - TILE_SIZE);
+        self.draw(index, x, y);
     }
 
     /// Draws part of a lawn or pond, picking the corner, edge or center tile of `block`.
@@ -128,11 +205,9 @@ impl TileSheet {
         let x = column as f32 * TILE_SIZE;
         let y = row as f32 * TILE_SIZE;
         let sides = Sides::find(map, column, row, is_building);
-        // Buildings on each half of the map get a different style.
-        let (roof_top, roof_bottom, front) = if column < MAP_COLS / 2 {
-            (TAN_ROOF_TOP, TAN_ROOF_BOTTOM, ORANGE_FRONT)
-        } else {
-            (GRAY_ROOF_TOP, GRAY_ROOF_BOTTOM, RED_FRONT)
+        let (roof_top, roof_bottom, front) = match facade_at(map, column, row) {
+            Facade::Orange => (TAN_ROOF_TOP, TAN_ROOF_BOTTOM, ORANGE_FRONT),
+            Facade::Red => (GRAY_ROOF_TOP, GRAY_ROOF_BOTTOM, RED_FRONT),
         };
 
         let is_front = !sides.below;
@@ -145,7 +220,7 @@ impl TileSheet {
         };
         self.draw(base + sides.horizontal(), x, y);
 
-        if map[row][column] == Tile::Door {
+        if matches!(map[row][column], Tile::Door(_)) {
             self.draw(DOOR, x, y);
         } else if is_front {
             self.draw(WINDOW, x, y);
@@ -154,7 +229,7 @@ impl TileSheet {
 
     /// Draws the player. `position` is in tiles and may be fractional mid-step.
     /// `frame` is 0 when standing, 1 or 2 while walking.
-    pub fn draw_player(&self, facing: Direction, position: (f32, f32), frame: usize) {
+    fn draw_player(&self, facing: Direction, position: (f32, f32), frame: usize) {
         let standing = match facing {
             Direction::Down => PLAYER_DOWN,
             Direction::Up => PLAYER_UP,
@@ -170,7 +245,7 @@ impl TileSheet {
     }
 
     /// Draws the neighbor standing on the given tile, looking down.
-    pub fn draw_neighbor(&self, (column, row): (usize, usize)) {
+    fn draw_neighbor(&self, (column, row): (usize, usize)) {
         let x = column as f32 * TILE_SIZE;
         let y = row as f32 * TILE_SIZE;
         self.draw(NEIGHBOR_SPRITE, x, y);
@@ -242,8 +317,60 @@ fn draw_box(top: f32) {
     draw_rectangle(2.0, top + 2.0, GAME_WIDTH - 4.0, height - 4.0, DIALOG_FILL);
 }
 
+/// A camera that draws onto `canvas` the part of the world around `position` (in tiles).
+pub fn world_camera(canvas: &RenderTarget, position: (f32, f32)) -> Camera2D {
+    let focus_x = (position.0 + 0.5) * TILE_SIZE;
+    let focus_y = (position.1 + 0.5) * TILE_SIZE;
+    screen_camera(
+        canvas,
+        camera_start(focus_x, GAME_WIDTH, MAP_COLS as f32 * TILE_SIZE),
+        camera_start(focus_y, GAME_HEIGHT, MAP_ROWS as f32 * TILE_SIZE),
+    )
+}
+
+/// A camera onto `canvas` whose top-left corner is at (x, y).
+/// Use (0, 0) for things fixed on screen, such as menus.
+pub fn screen_camera(canvas: &RenderTarget, x: f32, y: f32) -> Camera2D {
+    let mut camera = Camera2D::from_display_rect(Rect::new(x, y, GAME_WIDTH, GAME_HEIGHT));
+    camera.render_target = Some(canvas.clone());
+    camera
+}
+
+/// Writes the name of each place on the roof above its door.
+fn draw_signs(map: &Map) {
+    for (row, tiles) in map.iter().enumerate() {
+        for (column, tile) in tiles.iter().enumerate() {
+            let Tile::Door(place) = tile else {
+                continue;
+            };
+            let name = match place {
+                Place::Home => text::SIGN_HOME,
+                Place::Kiosk => text::SIGN_KIOSK,
+                Place::PaperworkWindow => text::SIGN_WINDOW,
+                Place::Bank => text::SIGN_BANK,
+            };
+            let width = measure_text(name, None, 16, 1.0).width.ceil();
+            let x = ((column as f32 + 0.5) * TILE_SIZE - width / 2.0).round();
+            let y = (row as f32 - 1.5) * TILE_SIZE;
+            draw_rectangle(x - 3.0, y, width + 6.0, 13.0, DIALOG_BORDER);
+            draw_text(name, x, y + 10.0, 16.0, DIALOG_FILL);
+        }
+    }
+}
+
 fn is_building(tile: Tile) -> bool {
-    matches!(tile, Tile::Wall | Tile::Door)
+    matches!(tile, Tile::Wall(_) | Tile::Door(_))
+}
+
+/// The style of the building at a cell. A door takes the style of the wall beside it.
+fn facade_at(map: &Map, column: usize, row: usize) -> Facade {
+    match map[row][column] {
+        Tile::Wall(facade) => facade,
+        _ => match map[row][column - 1] {
+            Tile::Wall(facade) => facade,
+            _ => Facade::Orange,
+        },
+    }
 }
 
 /// Which of the four neighbors of a cell belong to the same area.

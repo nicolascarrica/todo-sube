@@ -51,27 +51,19 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 ## Current status
 
-- Rust stable 1.100.1 is the default toolchain; `macroquad` 0.4.16.
-- Logic (no macroquad, unit tested): `tile.rs`, `map.rs` (15×10 hardcoded neighborhood), `player.rs` (position in tiles + `facing`), `game.rs` (`State`: Walking / Reading, handled with exhaustive `match`, no `_`). `text.rs` holds player-facing strings.
-- Drawing: `render.rs` (240×160 canvas scaled by a whole number, Kenney sheet `tilemap_packed.png`, 27 columns, embedded with `include_bytes!`, animated waves, dialog box). `main.rs` has input and the loop.
-- Smooth walking (0.22 s per tile, hold a key to keep going, 2 leg frames) lives in `game.rs` (`Step`, `update`). `render.rs` picks building, lawn and pond edges from neighboring tiles. `Tile::Tree` surrounds the map.
-- First encounter in `encounter.rs` (pure logic, rolls passed in): paperwork clerk, Patience 20 vs Paperwork 24; actions Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+4), Termo (+10, +6, +2, then cold and costs no turn; resets each fight; committed). Door greeting starts it; winning marks the paperwork done, losing allows retry. Balance untested by a player. Committed at Nicolas's request (2026-12-03).
-- Door opens a dialog; Z, Enter or Space closes it.
-- Protagonist choice (boy / girl / selectable) not decided; using the first Kenney character.
-- Kenney art and smooth walking approved by Nicolas and committed. Previous text sprites were replaced (copy in `target/backup/`).
-- Nicolas often asks the agent to write the code and explain it. Concept to revisit: logic is testable because it does not depend on macroquad.
-
-- Repo pushed to GitHub by Nicolas (2026-12-03). `README.md` (English) added with screenshots in `docs/`; keep it in sync with features.
+- Rust stable 1.100.1; `macroquad` 0.4.16. Repo on GitHub (Nicolas pushes). `README.md` (English) with screenshots in `docs/`; keep it in sync.
+- Logic (no macroquad, unit tested): `tile.rs` (`Tile` with `Facade`, `Place`, `Prop`), `map.rs` (30×20 town drawn as text, legend there; `test_map` for tests), `player.rs`, `game.rs` (states, step movement, neighbor at (19,5), start (5,5)), `camera.rs`, `encounter.rs`, `errand.rs`, `wallet.rs` (`spend` unused so far). `text.rs` holds player-facing strings.
+- Drawing: `render.rs` (240×160 canvas, Kenney sheet 27 columns, world camera + fixed screen camera, row-by-row depth, autotiled buildings/lawns/water).
+- Encounter: paperwork clerk, Patience 20 vs Paperwork 24; Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+4), Termo (+10, +6, +2, then cold; resets each fight). Balance not yet tuned with player feedback.
+- Errand: neighbor hires you, win at the window, get paid $5000 once.
+- Protagonist choice (boy / girl / selectable) undecided.
+- Nicolas usually asks the agent to write the code and explain it. Interview practice pending: why randomness is passed into `act`, why logic is testable (no macroquad dependency), why `Action::ALL` is not checked by the compiler.
 
 ## Next steps
 
-1. (done) Movement and houses approved.
-2. Tune encounter balance with Nicolas's feedback; then juice (animated bars, shake, transition), the thermos item or money and inflation.
-3. Bigger map with a camera, more props.
-
-- Interview practice: Nicolas is not yet sure why randomness is passed into `act`, or why `Action::ALL` is not checked by the compiler. Revisit.
-
-- Money circuit done and committed: `wallet.rs`, `errand.rs` (`Errand` stages), neighbor at tile (8,4) who blocks and is talked to with Z while facing her, pays $5000 once after the window is won; balance shown top-left. Without an errand the window refuses. Next: tidy up the town layout (Nicolas asked), then inflation (days pass, prices rise, a kiosk sells yerba to refill the thermos).
+1. Inflation: days pass, prices rise, the kiosk sells yerba to refill the thermos (uses `Wallet::spend`).
+2. Tune encounter balance; juice (animated bars, shake, transition).
+3. Interiors, more neighbors, a door for the unnamed south-east house.
 
 ## Open questions
 

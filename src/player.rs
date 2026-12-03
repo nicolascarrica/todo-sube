@@ -74,41 +74,41 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::{neighborhood, MAP_COLS, MAP_ROWS};
+    use crate::map::{test_map, MAP_COLS, MAP_ROWS};
     use crate::tile::Tile;
 
     #[test]
     fn moves_onto_a_walkable_tile() {
         let mut player = Player::new(1, 5);
-        player.try_move(Direction::Right, &neighborhood());
+        player.try_move(Direction::Right, &test_map());
         assert_eq!(player.position(), (2, 5));
     }
 
     #[test]
     fn wall_blocks_the_player() {
         let mut player = Player::new(2, 5);
-        player.try_move(Direction::Up, &neighborhood());
+        player.try_move(Direction::Up, &test_map());
         assert_eq!(player.position(), (2, 5));
     }
 
     #[test]
     fn water_blocks_the_player() {
         let mut player = Player::new(6, 5);
-        player.try_move(Direction::Down, &neighborhood());
+        player.try_move(Direction::Down, &test_map());
         assert_eq!(player.position(), (6, 5));
     }
 
     #[test]
     fn can_step_into_a_door() {
         let mut player = Player::new(3, 5);
-        player.try_move(Direction::Up, &neighborhood());
+        player.try_move(Direction::Up, &test_map());
         assert_eq!(player.position(), (3, 4));
     }
 
     #[test]
     fn turns_even_when_blocked() {
         let mut player = Player::new(1, 5);
-        player.try_move(Direction::Left, &neighborhood());
+        player.try_move(Direction::Left, &test_map());
         assert_eq!(player.facing, Direction::Left);
         assert_eq!(player.position(), (1, 5));
     }

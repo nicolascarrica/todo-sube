@@ -7,6 +7,17 @@ pub const NEIGHBOR_WAITING: &str = "¿Y? ¿Ya lo sellaron?";
 pub const NEIGHBOR_PAYS: &str = "¡Un genio!\nAcá tenés tus $5000.";
 pub const NEIGHBOR_THANKS: &str = "Gracias, corazón.\nCon $5000 hacías más ayer.";
 
+// Signs over the doors
+pub const SIGN_HOME: &str = "TU CASA";
+pub const SIGN_KIOSK: &str = "KIOSCO";
+pub const SIGN_WINDOW: &str = "TRÁMITES";
+pub const SIGN_BANK: &str = "BANCO";
+
+// Other places
+pub const HOME: &str = "Tu casa. Alquilada,\nobviamente.";
+pub const KIOSK: &str = "\"La yerba no entró.\nVolvé la semana que viene.\"";
+pub const BANK: &str = "Hay 40 personas en\nla fila. Mejor no.";
+
 // Door
 pub const DOOR_NOTHING: &str = "Ventanilla 3.\nSin trámite no hay turno.";
 pub const DOOR_GREETING: &str = "Ventanilla 3.\n¿Venís por el trámite?";

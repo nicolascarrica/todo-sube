@@ -12,7 +12,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 
 ## What you can do today
 
-- Walk around a small neighborhood.
+- Walk around a neighborhood with a plaza, avenues, a kiosk, a bank and your home, with a camera that follows you.
 - Talk to a neighbor who hires you to do her paperwork.
 - Step into the door of "Ventanilla 3" and face the clerk in a turn-based encounter.
 - Win by getting the paperwork done before you run out of patience, then go back and get paid.
@@ -50,7 +50,8 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 
 | File | Contents |
 |---|---|
-| `src/tile.rs`, `src/map.rs` | Terrain types and the neighborhood |
+| `src/tile.rs`, `src/map.rs` | Terrain types and the neighborhood, drawn as text |
+| `src/camera.rs` | Which part of the map is on screen |
 | `src/player.rs` | Position, facing and collisions |
 | `src/game.rs` | Game states and step-by-step movement |
 | `src/encounter.rs` | Turn-based encounter rules; random rolls are passed in |
@@ -63,7 +64,7 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 
 - Inflation and things to buy.
 - More encounters and everyday objects, each with a benefit and a drawback.
-- A bigger map.
+- Interiors and more neighborhoods.
 - A web build (WebAssembly).
 
 ## Credits
