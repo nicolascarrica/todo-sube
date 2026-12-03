@@ -1,12 +1,14 @@
 mod encounter;
+mod errand;
 mod game;
 mod map;
 mod player;
 mod render;
 mod text;
 mod tile;
+mod wallet;
 
-use game::{Game, State};
+use game::{Game, State, NEIGHBOR};
 use macroquad::prelude::*;
 use macroquad::rand;
 use player::{Direction, Player};
@@ -92,11 +94,13 @@ async fn main() {
             }
         }
 
+        sheet.draw_neighbor(NEIGHBOR);
         sheet.draw_player(
             game.player.facing,
             game.visual_position(),
             game.walk_frame(),
         );
+        render::draw_money(game.wallet.balance());
         match game.state {
             State::Walking => {}
             State::Reading { message, .. } => render::draw_dialog(message),

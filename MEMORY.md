@@ -38,6 +38,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
   Note: the joint may get the game rated 18+ or rejected by family-oriented web portals. itch.io is fine. Decide before submitting to portals.
 
+- **2026-12-03** — Money from paperwork (Nicolas's idea): the player earns because someone hired them to do the paperwork for them (errand / informal "gestor" job), not for doing their own. Flow: accept errand → win the encounter → get paid.
+
 ## Tech
 
 - Rust stable + `macroquad`. Desktop (Windows) for dev, WebAssembly for release.
@@ -68,6 +70,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 3. Bigger map with a camera, more props.
 
 - Interview practice: Nicolas is not yet sure why randomness is passed into `act`, or why `Action::ALL` is not checked by the compiler. Revisit.
+
+- Money circuit done and committed: `wallet.rs`, `errand.rs` (`Errand` stages), neighbor at tile (8,4) who blocks and is talked to with Z while facing her, pays $5000 once after the window is won; balance shown top-left. Without an errand the window refuses. Next: tidy up the town layout (Nicolas asked), then inflation (days pass, prices rise, a kiosk sells yerba to refill the thermos).
 
 ## Open questions
 

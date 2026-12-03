@@ -41,6 +41,7 @@ const PLAYER_DOWN: usize = 24;
 const PLAYER_UP: usize = 25;
 const PLAYER_RIGHT: usize = 26;
 const CLERK: usize = 240;
+const NEIGHBOR_SPRITE: usize = 105;
 
 /// How many animation steps the water advances per second.
 const WAVE_STEPS_PER_SECOND: f64 = 2.0;
@@ -168,6 +169,13 @@ impl TileSheet {
         self.draw(index, x, y);
     }
 
+    /// Draws the neighbor standing on the given tile, looking down.
+    pub fn draw_neighbor(&self, (column, row): (usize, usize)) {
+        let x = column as f32 * TILE_SIZE;
+        let y = row as f32 * TILE_SIZE;
+        self.draw(NEIGHBOR_SPRITE, x, y);
+    }
+
     /// Draws the whole encounter screen.
     pub fn draw_encounter(&self, fight: &Encounter) {
         draw_rectangle(0.0, 0.0, GAME_WIDTH, GAME_HEIGHT, ENCOUNTER_BACKGROUND);
@@ -205,6 +213,13 @@ impl TileSheet {
             }
         }
     }
+}
+
+/// Shows how much money the player has, in the top-left corner.
+pub fn draw_money(pesos: u32) {
+    draw_rectangle(2.0, 2.0, 56.0, 14.0, DIALOG_BORDER);
+    draw_rectangle(3.0, 3.0, 54.0, 12.0, DIALOG_FILL);
+    draw_text(format!("${pesos}"), 6.0, 13.0, 16.0, DIALOG_BORDER);
 }
 
 /// A titled meter, such as the player's patience.

@@ -1,8 +1,10 @@
 use crate::encounter::{Action, Encounter, Outcome, Phase};
+use crate::errand::Errand;
 use crate::map::Map;
 use crate::player::{Direction, Player};
 use crate::text;
 use crate::tile::Tile;
+use crate::wallet::Wallet;
 
 /// What happens when a dialog is closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +27,11 @@ pub enum State {
 /// Time it takes to walk from one tile to the next.
 const STEP_SECONDS: f32 = 0.22;
 
+/// Where the neighbor stands, as (column, row).
+pub const NEIGHBOR: (usize, usize) = (8, 4);
+/// What the neighbor pays for the errand, in pesos.
+const ERRAND_PAY: u32 = 5000;
+
 /// A step in progress. `Player` already holds the destination tile.
 #[derive(Debug, Clone, Copy)]
 struct Step {
@@ -40,7 +47,8 @@ pub struct Game {
     pub state: State,
     step: Option<Step>,
     steps_taken: u32,
-    paperwork_done: bool,
+    pub errand: Errand,
+    pub wallet: Wallet,
 }
 
 impl Game {
@@ -51,7 +59,8 @@ impl Game {
             state: State::Walking,
             step: None,
             steps_taken: 0,
-            paperwork_done: false,
+            errand: Errand::NotOffered,
+            wallet: Wallet::new(),
         }
     }
 
@@ -62,6 +71,11 @@ impl Game {
             State::Reading { .. } | State::Fighting(_) => return,
         }
         if self.step.is_some() {
+            return;
+        }
+        // The neighbor is in the way: turn to face her, but stay put.
+        if self.player.next_tile(direction) == Some(NEIGHBOR) {
+            self.player.facing = direction;
             return;
         }
 
@@ -89,18 +103,38 @@ impl Game {
 
         // React only on arrival, so bumping a wall while on a door does nothing.
         if self.map[self.player.row][self.player.column] == Tile::Door {
-            self.state = if self.paperwork_done {
-                State::Reading {
-                    message: text::DOOR_DONE,
-                    then: Then::Walk,
-                }
-            } else {
-                State::Reading {
-                    message: text::DOOR_GREETING,
-                    then: Then::Fight,
-                }
-            };
+            self.arrive_at_door();
         }
+    }
+
+    fn arrive_at_door(&mut self) {
+        let (message, then) = match self.errand {
+            Errand::NotOffered => (text::DOOR_NOTHING, Then::Walk),
+            Errand::Accepted => (text::DOOR_GREETING, Then::Fight),
+            Errand::Stamped | Errand::Paid => (text::DOOR_DONE, Then::Walk),
+        };
+        self.state = State::Reading { message, then };
+    }
+
+    /// Talks to the neighbor, which may move the errand forward.
+    fn talk_to_neighbor(&mut self) {
+        let message = match self.errand {
+            Errand::NotOffered => {
+                self.errand = Errand::Accepted;
+                text::NEIGHBOR_OFFER
+            }
+            Errand::Accepted => text::NEIGHBOR_WAITING,
+            Errand::Stamped => {
+                self.wallet.earn(ERRAND_PAY);
+                self.errand = Errand::Paid;
+                text::NEIGHBOR_PAYS
+            }
+            Errand::Paid => text::NEIGHBOR_THANKS,
+        };
+        self.state = State::Reading {
+            message,
+            then: Then::Walk,
+        };
     }
 
     /// Where to draw the player, in tiles. Fractional while a step is in progress.
@@ -143,7 +177,12 @@ impl Game {
     /// used if confirming plays a turn.
     pub fn confirm(&mut self, rolls: (u32, u32)) {
         match &mut self.state {
-            State::Walking => {}
+            State::Walking => {
+                let facing_neighbor = self.player.next_tile(self.player.facing) == Some(NEIGHBOR);
+                if self.step.is_none() && facing_neighbor {
+                    self.talk_to_neighbor();
+                }
+            }
             State::Reading { then, .. } => {
                 self.state = match then {
                     Then::Walk => State::Walking,
@@ -163,7 +202,7 @@ impl Game {
     fn finish_fight(&mut self, outcome: Outcome) {
         let message = match outcome {
             Outcome::Won => {
-                self.paperwork_done = true;
+                self.errand = Errand::Stamped;
                 text::WON
             }
             Outcome::Lost => text::LOST,
@@ -182,7 +221,51 @@ mod tests {
 
     /// A game with the player standing just below the door.
     fn game_below_door() -> Game {
-        Game::new(neighborhood(), Player::new(3, 5))
+        let mut game = Game::new(neighborhood(), Player::new(3, 5));
+        game.errand = Errand::Accepted;
+        game
+    }
+
+    /// A game with the player just left of the neighbor.
+    fn game_next_to_neighbor() -> Game {
+        let mut game = Game::new(neighborhood(), Player::new(7, 4));
+        game.player.facing = Direction::Right;
+        game
+    }
+
+    #[test]
+    fn the_neighbor_blocks_the_way() {
+        let mut game = game_next_to_neighbor();
+        full_step(&mut game, Direction::Right);
+        assert_eq!(game.player.position(), (7, 4));
+    }
+
+    #[test]
+    fn talking_to_the_neighbor_accepts_the_errand() {
+        let mut game = game_next_to_neighbor();
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.errand, Errand::Accepted);
+        assert_eq!(game.wallet.balance(), 0);
+    }
+
+    #[test]
+    fn a_stamped_errand_is_paid_only_once() {
+        let mut game = game_next_to_neighbor();
+        game.errand = Errand::Stamped;
+        for _ in 0..4 {
+            game.confirm(NO_ROLLS); // Talk, close, talk, close.
+        }
+        assert_eq!(game.errand, Errand::Paid);
+        assert_eq!(game.wallet.balance(), ERRAND_PAY);
+    }
+
+    #[test]
+    fn the_window_ignores_you_without_an_errand() {
+        let mut game = game_below_door();
+        game.errand = Errand::NotOffered;
+        full_step(&mut game, Direction::Up);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Walking);
     }
 
     /// Walks one whole step.

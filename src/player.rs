@@ -33,6 +33,18 @@ impl Player {
         (self.column, self.row)
     }
 
+    /// The tile next to the player in `direction`, as (column, row).
+    /// None if that would mean a negative column or row.
+    pub fn next_tile(self, direction: Direction) -> Option<(usize, usize)> {
+        // `checked_sub` returns None instead of going below zero.
+        match direction {
+            Direction::Up => self.row.checked_sub(1).map(|row| (self.column, row)),
+            Direction::Down => Some((self.column, self.row + 1)),
+            Direction::Left => self.column.checked_sub(1).map(|column| (column, self.row)),
+            Direction::Right => Some((self.column + 1, self.row)),
+        }
+    }
+
     /// Turns towards `direction` and moves one tile if the destination is inside the map
     /// and walkable.
     /// Otherwise the player stays where they are. Returns whether the player moved.
@@ -40,15 +52,7 @@ impl Player {
         // Turn even if the way is blocked.
         self.facing = direction;
 
-        // `checked_sub` returns None instead of going below zero.
-        let target = match direction {
-            Direction::Up => self.row.checked_sub(1).map(|row| (self.column, row)),
-            Direction::Down => Some((self.column, self.row + 1)),
-            Direction::Left => self.column.checked_sub(1).map(|column| (column, self.row)),
-            Direction::Right => Some((self.column + 1, self.row)),
-        };
-
-        let Some((column, row)) = target else {
+        let Some((column, row)) = self.next_tile(direction) else {
             return false;
         };
 

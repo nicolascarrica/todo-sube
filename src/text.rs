@@ -1,7 +1,14 @@
 //! Every string the player sees, in Rioplatense Spanish.
 //! Line breaks are manual: keep lines under about 28 characters so they fit on screen.
 
+// Neighbor
+pub const NEIGHBOR_OFFER: &str = "¿Me hacés un trámite en\nla Ventanilla 3?\nTe pago $5000.";
+pub const NEIGHBOR_WAITING: &str = "¿Y? ¿Ya lo sellaron?";
+pub const NEIGHBOR_PAYS: &str = "¡Un genio!\nAcá tenés tus $5000.";
+pub const NEIGHBOR_THANKS: &str = "Gracias, corazón.\nCon $5000 hacías más ayer.";
+
 // Door
+pub const DOOR_NOTHING: &str = "Ventanilla 3.\nSin trámite no hay turno.";
 pub const DOOR_GREETING: &str = "Ventanilla 3.\n¿Venís por el trámite?";
 pub const DOOR_DONE: &str = "Tu trámite ya está\nsellado. ¡Andá!";
 
