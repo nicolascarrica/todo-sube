@@ -49,14 +49,13 @@ _None yet._
 
 ## Current status
 
-- Rust installed (`rustup` 1.29.0) on Windows.
-- Project not created yet.
+- Rust stable 1.100.1 is the default toolchain (was an old nightly before; switched 2026-12-03). `rust-analyzer` VS Code extension had to be updated/restarted to read proc-macro metadata from the newer rustc.
+- Project created. `macroquad` 0.4.16 added. `src/main.rs` opens a window, clears it with the Game Boy palette (4 `const` colors) and draws 3 temporary squares to show the palette.
 
 ## Next steps
 
-1. Create the project with `cargo new todo-sube` (outside OneDrive) and commit these docs.
-2. Add `macroquad`, open a window with the Game Boy palette.
-3. Draw a tile grid map and move the player with the arrow keys.
+1. Draw a tile grid map (16×16 tiles). Decide how to model tile types (probably an `enum`).
+2. Move the player with the arrow keys.
 
 ## Open questions
 
