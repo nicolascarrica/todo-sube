@@ -64,9 +64,11 @@ _None yet._
 
 ## Next steps
 
-1. Before adding a new `State`: replace `!=` / `if let` / unconditional `confirm` with exhaustive `match`.
-2. First turn-based encounter.
+1. Nicer visuals (Nicolas asked, tired of squares): player sprite and smooth walking with 2 frames, then tile sprites.
+2. First turn-based encounter (candidate: the paperwork clerk behind the door).
 3. Hold a key to keep walking.
+
+`State` is now handled with exhaustive `match` everywhere (no `_`), so new variants fail to compile until handled.
 
 ## Open questions
 

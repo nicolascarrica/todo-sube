@@ -188,8 +188,9 @@ async fn main() {
         }
 
         draw_player(game.player);
-        if let State::Reading { message } = game.state {
-            draw_dialog(message);
+        match game.state {
+            State::Walking => {}
+            State::Reading { message } => draw_dialog(message),
         }
 
         // 2. Draw the canvas onto the window, scaled up.

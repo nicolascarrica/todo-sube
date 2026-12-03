@@ -30,8 +30,9 @@ impl Game {
 
     /// Handles an arrow key. Ignored while a dialog is open.
     pub fn walk(&mut self, direction: Direction) {
-        if self.state != State::Walking {
-            return;
+        match self.state {
+            State::Walking => {}
+            State::Reading { .. } => return,
         }
 
         let moved = self.player.try_move(direction, &self.map);
@@ -46,7 +47,10 @@ impl Game {
 
     /// Handles the confirm key: closes the dialog, if there is one.
     pub fn confirm(&mut self) {
-        self.state = State::Walking;
+        match self.state {
+            State::Reading { .. } => self.state = State::Walking,
+            State::Walking => {}
+        }
     }
 }
 
