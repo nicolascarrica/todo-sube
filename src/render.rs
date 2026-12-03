@@ -291,7 +291,7 @@ impl TileSheet {
 }
 
 /// Shows how much money the player has, in the top-left corner.
-pub fn draw_money(pesos: u32) {
+pub fn draw_money(pesos: u64) {
     draw_rectangle(2.0, 2.0, 56.0, 14.0, DIALOG_BORDER);
     draw_rectangle(3.0, 3.0, 54.0, 12.0, DIALOG_FILL);
     draw_text(format!("${pesos}"), 6.0, 13.0, 16.0, DIALOG_BORDER);

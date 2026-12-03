@@ -32,7 +32,7 @@ pub const NEIGHBOR: (usize, usize) = (19, 5);
 /// Where the player starts: just outside home.
 pub const START: (usize, usize) = (5, 5);
 /// What the neighbor pays for the errand, in pesos.
-const ERRAND_PAY: u32 = 5000;
+const ERRAND_PAY: u64 = 5000;
 
 /// A step in progress. `Player` already holds the destination tile.
 #[derive(Debug, Clone, Copy)]

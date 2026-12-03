@@ -1,4 +1,7 @@
 mod camera;
+// Temporary allow: the economy is not connected to the game yet.
+#[allow(dead_code)]
+mod economy;
 mod encounter;
 mod errand;
 mod game;

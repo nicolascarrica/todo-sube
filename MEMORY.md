@@ -40,6 +40,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 - **2026-12-03** — Money from paperwork (Nicolas's idea): the player earns because someone hired them to do the paperwork for them (errand / informal "gestor" job), not for doing their own. Flow: accept errand → win the encounter → get paid.
 
+- **2026-12-03** — Economy (replaces "prices outrun pay"): the house costs a fixed US$100; pay and prices follow 8% daily inflation in pesos; dollars (bought at the bank) keep value; each completed errand raises pay by 10% up to triple; days pass only when sleeping at home. No game over: ending depends on the day (≤15 great, ≤25 damp house, later for the grandchildren). Currency controls come later as stage 2.
+
 ## Tech
 
 - Rust stable + `macroquad`. Desktop (Windows) for dev, WebAssembly for release.
@@ -61,7 +63,7 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 ## Next steps
 
-1. Inflation: days pass, prices rise, the kiosk sells yerba to refill the thermos (uses `Wallet::spend`).
+1. Inflation. Done: `economy.rs` (rules + simulation tests; `Wallet` now `u64`; temporary `allow(dead_code)` on the module). Pending: sleep at home to pass the day, bank sells dollars, kiosk sells yerba (3 sips per packet, about US$1), errand repeats daily, show day and dollars, endings text.
 2. Tune encounter balance; juice (animated bars, shake, transition).
 3. Interiors, more neighbors, a door for the unnamed south-east house.
 

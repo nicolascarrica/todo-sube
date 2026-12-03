@@ -2,7 +2,7 @@
 /// Pure game logic: no rendering or input code lives here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Wallet {
-    pesos: u32,
+    pesos: u64,
 }
 
 impl Wallet {
@@ -11,19 +11,19 @@ impl Wallet {
         Wallet { pesos: 0 }
     }
 
-    pub fn balance(self) -> u32 {
+    pub fn balance(self) -> u64 {
         self.pesos
     }
 
     /// Adds money. The balance stops at the largest possible number instead of overflowing.
-    pub fn earn(&mut self, amount: u32) {
+    pub fn earn(&mut self, amount: u64) {
         self.pesos = self.pesos.saturating_add(amount);
     }
 
     /// Takes money out. Returns false, and changes nothing, if there is not enough.
     // Temporary allow: there is nothing to buy yet.
     #[allow(dead_code)]
-    pub fn spend(&mut self, amount: u32) -> bool {
+    pub fn spend(&mut self, amount: u64) -> bool {
         match self.pesos.checked_sub(amount) {
             Some(rest) => {
                 self.pesos = rest;
@@ -70,8 +70,8 @@ mod tests {
     #[test]
     fn the_balance_never_overflows() {
         let mut wallet = Wallet::new();
-        wallet.earn(u32::MAX);
+        wallet.earn(u64::MAX);
         wallet.earn(1);
-        assert_eq!(wallet.balance(), u32::MAX);
+        assert_eq!(wallet.balance(), u64::MAX);
     }
 }
