@@ -55,14 +55,14 @@ _None yet._
 - `src/map.rs`: hardcoded 10×9 neighborhood (`Map` type).
 - `src/player.rs`: `Player` position in tiles (2026-12-03), `Direction`, `try_move` with unit tests.
 - `src/main.rs`: input and drawing with placeholder shapes on a 160×144 render target, scaled by a whole number. Arrow keys move one tile per press.
-- Player movement written by the agent; Nicolas tried it (walking, walls, door work). He could not tell water apart: everything looks too similar in green.
+- Player movement written by the agent; Nicolas tried it (walking, walls, door work). He could not tell water apart at first; fixed with new grass tufts and water waves animated with `get_time()` (he liked it).
 - Concept to revisit: why logic is testable without a window (no macroquad dependency, not `#[cfg(test)]` itself).
 - Nicolas often asks the agent to write the code after a first attempt or hint; he did the `cargo add` step and the first grid drawing himself.
 
 ## Next steps
 
-1. Make placeholder tiles easier to tell apart (especially water vs grass).
-2. Possible next features: hold a key to keep walking, do something when stepping on a `Door`.
+1. Show a message (Rioplatense Spanish, text kept in a dedicated module) when the player steps on a `Door`.
+2. Hold a key to keep walking.
 
 ## Open questions
 

@@ -28,19 +28,45 @@ const DARK: Color = rgb(0x30, 0x62, 0x30);
 const LIGHT: Color = rgb(0x8b, 0xac, 0x0f);
 const LIGHTEST: Color = rgb(0x9b, 0xbc, 0x0f);
 
+/// How many animation steps the water advances per second.
+const WAVE_STEPS_PER_SECOND: f64 = 2.0;
+
+/// Horizontal shift of the waves at a given time, in whole pixels.
+/// Cycles through 0, 1, 0, -1, so the waves sway and never leave their tile.
+fn wave_offset(time: f64) -> f32 {
+    const SWAY: [f32; 4] = [0.0, 1.0, 0.0, -1.0];
+    let step = (time * WAVE_STEPS_PER_SECOND) as usize;
+    SWAY[step % SWAY.len()]
+}
+
 /// Draws one tile with its top-left corner at (x, y), in pixels.
+/// `time` is the seconds since the game started, used by animated tiles.
 /// Placeholder shapes until we have real sprites. Some tiles share a base color,
 /// so they get an extra detail to tell them apart.
-fn draw_tile(tile: Tile, x: f32, y: f32) {
+fn draw_tile(tile: Tile, x: f32, y: f32, time: f64) {
     match tile {
         Tile::Street => draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, LIGHT),
         Tile::Sidewalk => draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, LIGHTEST),
-        Tile::Grass => draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, DARK),
+        Tile::Grass => {
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, LIGHT);
+            // Three tufts: two blades and a base each.
+            for (dx, dy) in [(2.0, 2.0), (10.0, 6.0), (4.0, 11.0)] {
+                draw_rectangle(x + dx, y + dy, 1.0, 2.0, DARK);
+                draw_rectangle(x + dx + 3.0, y + dy, 1.0, 2.0, DARK);
+                draw_rectangle(x + dx + 1.0, y + dy + 2.0, 2.0, 1.0, DARK);
+            }
+        }
         Tile::Wall => draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, DARKEST),
         Tile::Water => {
             draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, DARK);
-            // A light stripe, like a wave.
-            draw_rectangle(x, y + 6.0, TILE_SIZE, 4.0, LIGHT);
+            // Two small waves: a crest with a lower step on each side.
+            let sway = wave_offset(time);
+            for (dx, dy) in [(1.0, 3.0), (7.0, 10.0)] {
+                let dx = dx + sway;
+                draw_rectangle(x + dx, y + dy + 1.0, 2.0, 1.0, LIGHTEST);
+                draw_rectangle(x + dx + 2.0, y + dy, 4.0, 1.0, LIGHTEST);
+                draw_rectangle(x + dx + 6.0, y + dy + 1.0, 2.0, 1.0, LIGHTEST);
+            }
         }
         Tile::Door => {
             draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, LIGHTEST);
@@ -126,9 +152,10 @@ async fn main() {
         set_camera(&canvas_camera);
         clear_background(LIGHTEST);
 
+        let time = get_time();
         for (y, row) in map.iter().enumerate() {
             for (x, tile) in row.iter().enumerate() {
-                draw_tile(*tile, x as f32 * TILE_SIZE, y as f32 * TILE_SIZE);
+                draw_tile(*tile, x as f32 * TILE_SIZE, y as f32 * TILE_SIZE, time);
             }
         }
 
