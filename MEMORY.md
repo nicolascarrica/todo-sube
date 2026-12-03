@@ -59,6 +59,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 - Kenney art and smooth walking approved by Nicolas and committed. Previous text sprites were replaced (copy in `target/backup/`).
 - Nicolas often asks the agent to write the code and explain it. Concept to revisit: logic is testable because it does not depend on macroquad.
 
+- Repo pushed to GitHub by Nicolas (2026-12-03). `README.md` (English) added with screenshots in `docs/`; keep it in sync with features.
+
 ## Next steps
 
 1. (done) Movement and houses approved.

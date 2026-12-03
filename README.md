@@ -1,0 +1,69 @@
+# Todo Sube
+
+A top-down RPG in the style of the Game Boy Advance era that satirizes everyday economic life in Argentina: endless paperwork, inflation and rules that keep changing. Written in Rust with [macroquad](https://github.com/not-fl3/macroquad).
+
+The title is a pun: "todo sube" means "everything goes up", and SUBE is also the name of a public transport card.
+
+> **Status:** early prototype. The in-game text is in Rioplatense Spanish.
+
+| The neighborhood | An encounter |
+|---|---|
+| ![Town with houses, lawns and a pond](docs/town.png) | ![Turn-based encounter against a clerk](docs/encounter.png) |
+
+## What you can do today
+
+- Walk around a small neighborhood.
+- Step into the door of "Ventanilla 3" and face the clerk in a turn-based encounter.
+- Win by getting your paperwork done before you run out of patience.
+
+| Action | Effect |
+|---|---|
+| Chamuyo (smooth talk) | Strong, but may fail |
+| Rebusque (hustle) | Weak, never fails |
+| Contacto (a contact) | Very strong, once per encounter |
+| Respirar hondo (deep breath) | Recovers a little patience |
+| Termo (thermos) | Recovers a lot at first, less each time as it gets colder |
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Arrow keys | Walk, move through menus |
+| Z, Enter or Space | Confirm, close dialogs |
+
+## Run it
+
+You need [Rust](https://rustup.rs) (stable).
+
+```sh
+git clone https://github.com/nicolascarrica/todo-sube.git
+cd todo-sube
+cargo run
+```
+
+Run the tests with `cargo test`.
+
+## Code layout
+
+Game rules do not depend on macroquad, so they are unit tested without opening a window.
+
+| File | Contents |
+|---|---|
+| `src/tile.rs`, `src/map.rs` | Terrain types and the neighborhood |
+| `src/player.rs` | Position, facing and collisions |
+| `src/game.rs` | Game states and step-by-step movement |
+| `src/encounter.rs` | Turn-based encounter rules; random rolls are passed in |
+| `src/text.rs` | Player-facing strings |
+| `src/render.rs` | All drawing, including automatic building and lawn edges |
+| `src/main.rs` | Input and game loop |
+
+## Planned
+
+- Inflation and money.
+- More encounters and everyday objects, each with a benefit and a drawback.
+- A bigger map.
+- A web build (WebAssembly).
+
+## Credits
+
+Art: [RPG Urban Pack](https://kenney.nl/assets/rpg-urban-pack) by [Kenney](https://www.kenney.nl), released under CC0.
