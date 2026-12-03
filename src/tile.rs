@@ -12,6 +12,8 @@ pub enum Tile {
     Wall,
     /// Blocks movement (puddles, canals).
     Water,
+    /// Blocks movement. Surrounds the neighborhood.
+    Tree,
     /// Entrance to a building. Walkable, because stepping on it will trigger something later.
     Door,
 }
@@ -26,6 +28,7 @@ impl Tile {
             Tile::Door => true,
             Tile::Wall => false,
             Tile::Water => false,
+            Tile::Tree => false,
         }
     }
 }

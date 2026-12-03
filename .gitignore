@@ -1,1 +1,7 @@
 /target
+
+# Unused parts of the Kenney pack (only License.txt and Tilemap/ are needed).
+/assets/Tiles/
+/assets/*.url
+/assets/Preview.png
+/assets/Sample.png

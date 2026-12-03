@@ -9,21 +9,37 @@ pub enum Direction {
     Right,
 }
 
-/// The player's position, measured in tiles (not pixels).
+/// The player's position, measured in tiles (not pixels), and where they look.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Player {
     pub column: usize,
     pub row: usize,
+    pub facing: Direction,
 }
 
 impl Player {
+    /// A player standing at the given tile, looking down (towards the screen).
     pub fn new(column: usize, row: usize) -> Self {
-        Player { column, row }
+        Player {
+            column,
+            row,
+            facing: Direction::Down,
+        }
     }
 
-    /// Moves one tile in `direction` if the destination is inside the map and walkable.
+    /// The tile the player stands on, as (column, row). Only tests need it for now.
+    #[cfg(test)]
+    pub fn position(self) -> (usize, usize) {
+        (self.column, self.row)
+    }
+
+    /// Turns towards `direction` and moves one tile if the destination is inside the map
+    /// and walkable.
     /// Otherwise the player stays where they are. Returns whether the player moved.
     pub fn try_move(&mut self, direction: Direction, map: &Map) -> bool {
+        // Turn even if the way is blocked.
+        self.facing = direction;
+
         // `checked_sub` returns None instead of going below zero.
         let target = match direction {
             Direction::Up => self.row.checked_sub(1).map(|row| (self.column, row)),
@@ -61,28 +77,36 @@ mod tests {
     fn moves_onto_a_walkable_tile() {
         let mut player = Player::new(1, 5);
         player.try_move(Direction::Right, &neighborhood());
-        assert_eq!(player, Player::new(2, 5));
+        assert_eq!(player.position(), (2, 5));
     }
 
     #[test]
     fn wall_blocks_the_player() {
-        let mut player = Player::new(1, 5);
-        player.try_move(Direction::Left, &neighborhood());
-        assert_eq!(player, Player::new(1, 5));
+        let mut player = Player::new(2, 5);
+        player.try_move(Direction::Up, &neighborhood());
+        assert_eq!(player.position(), (2, 5));
     }
 
     #[test]
     fn water_blocks_the_player() {
         let mut player = Player::new(6, 5);
         player.try_move(Direction::Down, &neighborhood());
-        assert_eq!(player, Player::new(6, 5));
+        assert_eq!(player.position(), (6, 5));
     }
 
     #[test]
     fn can_step_into_a_door() {
         let mut player = Player::new(3, 5);
         player.try_move(Direction::Up, &neighborhood());
-        assert_eq!(player, Player::new(3, 4));
+        assert_eq!(player.position(), (3, 4));
+    }
+
+    #[test]
+    fn turns_even_when_blocked() {
+        let mut player = Player::new(1, 5);
+        player.try_move(Direction::Left, &neighborhood());
+        assert_eq!(player.facing, Direction::Left);
+        assert_eq!(player.position(), (1, 5));
     }
 
     #[test]
@@ -93,11 +117,11 @@ mod tests {
         let mut player = Player::new(0, 0);
         player.try_move(Direction::Up, &open_map);
         player.try_move(Direction::Left, &open_map);
-        assert_eq!(player, Player::new(0, 0));
+        assert_eq!(player.position(), (0, 0));
 
         let mut player = Player::new(MAP_COLS - 1, MAP_ROWS - 1);
         player.try_move(Direction::Down, &open_map);
         player.try_move(Direction::Right, &open_map);
-        assert_eq!(player, Player::new(MAP_COLS - 1, MAP_ROWS - 1));
+        assert_eq!(player.position(), (MAP_COLS - 1, MAP_ROWS - 1));
     }
 }

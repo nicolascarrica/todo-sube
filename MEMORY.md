@@ -4,12 +4,12 @@ Living project memory. The agent reads this at the start of every session and up
 
 ## Vision
 
-A Game Boy–style RPG about trying to get ahead in Argentina. The player explores a top-down map, faces everyday situations and archetypal characters in turn-based "battles", collects everyday objects that act as their "team", and survives economic stages where the rules keep changing. Tone: humor and satire.
+A Game Boy Advance–style RPG about trying to get ahead in Argentina. The player explores a top-down map, faces everyday situations and archetypal characters in turn-based "battles", collects everyday objects that act as their "team", and survives economic stages where the rules keep changing. Tone: humor and satire.
 
 ## Design decisions
 
 - **2026-12-03** — Working title: **Todo Sube** (inflation + SUBE card pun). Possible edition joke later: "Versión Blue" / "Versión Oficial".
-- **2026-12-03** — Visual style: Game Boy, 4-color green palette, top-down map, turn-based encounters (like Pokémon Red/Yellow).
+- **2026-12-03** — Visual style (replaces the earlier 4-color green Game Boy one): Game Boy Advance look, full color, 240×160 screen, top-down map, turn-based encounters. Art comes from a third-party pack (Nicolas does not draw); pack not chosen yet. Pack chosen: Kenney RPG Urban Pack.
 - **2026-12-03** — Theme: satire of Argentine economic life. Original content only; inspired by the feeling of "Remando en Dulce de Leche" but not copying it, and not a board game.
 - **2026-12-03** — Protagonist: a young person from a small town who just finished high school and has to get ahead.
 - **2026-12-03** — Multiple endings / routes, chosen by the player's dream:
@@ -45,30 +45,24 @@ A Game Boy–style RPG about trying to get ahead in Argentina. The player explor
 
 ## Assets and licenses
 
-_None yet._
+- `assets/`: "RPG Urban Pack" 1.0 by Kenney (www.kenney.nl), CC0 (see `assets/License.txt`). Commercial use allowed, credit optional. Added 2026-12-03.
 
 ## Current status
 
-- Rust stable 1.100.1 is the default toolchain (was an old nightly before; switched 2026-12-03). `rust-analyzer` VS Code extension had to be updated/restarted to read proc-macro metadata from the newer rustc.
-- Project created, `macroquad` 0.4.16.
-- `src/tile.rs`: `Tile` enum (Street, Sidewalk, Grass, Wall, Water, Door) with `is_walkable` and unit tests. Pure logic, no macroquad. Wall and Water block; Door is walkable so it can trigger events later (2026-12-03).
-- `src/map.rs`: hardcoded 10×9 neighborhood (`Map` type).
-- `src/player.rs`: `Player` position in tiles (2026-12-03), `Direction`, `try_move` with unit tests.
-- `src/main.rs`: input and drawing with placeholder shapes on a 160×144 render target, scaled by a whole number. Arrow keys move one tile per press.
-- Player movement written by the agent; Nicolas tried it (walking, walls, door work). He could not tell water apart at first; fixed with new grass tufts and water waves animated with `get_time()` (he liked it).
-- Concept to revisit: why logic is testable without a window (no macroquad dependency, not `#[cfg(test)]` itself).
-- Nicolas often asks the agent to write the code after a first attempt or hint; he did the `cargo add` step and the first grid drawing himself.
-
-- `src/game.rs`: `Game` + `State` (Walking / Reading), pure logic with tests. Stepping on a door opens a dialog; Z, Enter or Space closes it (2026-12-03). Reviewed and approved by Nicolas.
-- `src/text.rs`: all player-facing strings; manual line breaks, about 20 characters per line.
+- Rust stable 1.100.1 is the default toolchain; `macroquad` 0.4.16.
+- Logic (no macroquad, unit tested): `tile.rs`, `map.rs` (15×10 hardcoded neighborhood), `player.rs` (position in tiles + `facing`), `game.rs` (`State`: Walking / Reading, handled with exhaustive `match`, no `_`). `text.rs` holds player-facing strings.
+- Drawing: `render.rs` (240×160 canvas scaled by a whole number, Kenney sheet `tilemap_packed.png`, 27 columns, embedded with `include_bytes!`, animated waves, dialog box). `main.rs` has input and the loop.
+- Smooth walking (0.22 s per tile, hold a key to keep going, 2 leg frames) lives in `game.rs` (`Step`, `update`). `render.rs` picks building, lawn and pond edges from neighboring tiles. `Tile::Tree` surrounds the map.
+- Door opens a dialog; Z, Enter or Space closes it.
+- Protagonist choice (boy / girl / selectable) not decided; using the first Kenney character.
+- Kenney art and smooth walking approved by Nicolas and committed. Previous text sprites were replaced (copy in `target/backup/`).
+- Nicolas often asks the agent to write the code and explain it. Concept to revisit: logic is testable because it does not depend on macroquad.
 
 ## Next steps
 
-1. Nicer visuals (Nicolas asked, tired of squares): player sprite and smooth walking with 2 frames, then tile sprites.
+1. (done) Movement and houses approved.
 2. First turn-based encounter (candidate: the paperwork clerk behind the door).
-3. Hold a key to keep walking.
-
-`State` is now handled with exhaustive `match` everywhere (no `_`), so new variants fail to compile until handled.
+3. Bigger map with a camera, more props.
 
 ## Open questions
 

@@ -4,7 +4,7 @@ Instructions for any AI coding agent working on this project.
 
 ## Project
 
-A Game Boy–style top-down RPG (inspired by Pokémon Red/Yellow) that satirizes everyday economic life in Argentina: inflation, red tape, currency controls, and the constant rule changes of the country.
+A Game Boy Advance–style top-down RPG (inspired by the Pokémon games of that era) that satirizes everyday economic life in Argentina: inflation, red tape, currency controls, and the constant rule changes of the country.
 
 - Working title: **Todo Sube** (pun on inflation and the SUBE transit card). Repo/folder: `todo-sube`.
 - Owner: Nicolas, CS student at UNLP. This project is for his portfolio (junior dev job search), to relearn Rust, and ideally to earn some income (itch.io / web game portals).
@@ -32,7 +32,7 @@ Nicolas is learning. The goal is that he understands and can explain every part 
 - Engine: `macroquad` (simple 2D, compiles to WebAssembly for browser builds).
 - Targets: Windows desktop for development, `wasm32-unknown-unknown` for the web release.
 - Maps: Tiled (`.tmx` / `.json`) once we have real maps; hardcoded grids are fine for early prototypes.
-- Graphics: Game Boy 4-color palette, 16×16 tiles. Placeholder shapes first, real pixel art later. Only use assets whose license allows commercial use, and record the source and license in `MEMORY.md`.
+- Graphics: Game Boy Advance look, full color, 240×160 screen, 16×16 tiles. Third-party art packs. Only use assets whose license allows commercial use, and record the source and license in `MEMORY.md`.
 
 ## Code guidelines
 
