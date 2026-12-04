@@ -1,6 +1,34 @@
 //! Every string the player sees, in Rioplatense Spanish.
 //! Line breaks are manual: keep lines under about 28 characters so they fit on screen.
 
+use crate::game::Hint;
+
+/// The opening pages.
+pub const INTRO: [&str; 3] = [
+    "Terminaste el secundario
+y te viniste a la ciudad
+a remarla.",
+    "Tu sueño: la casa propia.
+Sale US$100.
+Ahorrá en dólares.",
+    "Hacé changas y dormí para
+pasar el día.
+Flechas: andar. Z: hablar.",
+];
+
+/// The line at the bottom of the screen that says what to do next.
+pub fn hint(hint: Hint) -> &'static str {
+    match hint {
+        Hint::TalkToNeighbor => "Hablá con la vecina (Z)",
+        Hint::GoToWindow => "Andá a TRÁMITES",
+        Hint::CollectFromNeighbor => "Cobrale a la vecina",
+        Hint::VisitKiosk => "Pasá por el KIOSCO",
+        Hint::DeliverFlyers => "Volantes: BANCO y DEPTOS",
+        Hint::CollectAtKiosk => "Cobrá en el KIOSCO",
+        Hint::Sleep => "Sin energía: andá a TU CASA",
+    }
+}
+
 // Neighbor
 pub const NEIGHBOR_OFFER: &str = "¿Me hacés un trámite en\nla Ventanilla 3?\nTe pago bien.";
 pub const NEIGHBOR_WAITING: &str = "¿Y? ¿Ya lo sellaron?";
@@ -19,7 +47,15 @@ pub const SIGN_BUILDING: &str = "DEPTOS";
 
 // Other places
 pub const HOME: &str = "Tu casa. Alquilada.\nTe tirás a dormir...";
-pub const NEW_DAY: &str = "¡Buen día!\nTodo amaneció más caro.";
+/// Shown on waking up.
+pub fn new_day(previous_rate: u64, rate: u64) -> String {
+    let change = match rate.cmp(&previous_rate) {
+        std::cmp::Ordering::Greater => "Subió",
+        std::cmp::Ordering::Less => "Bajó",
+        std::cmp::Ordering::Equal => "Quedó",
+    };
+    format!("¡Buen día!\n{change} el dólar: ${rate}.")
+}
 /// The line at the top of the screen.
 pub fn status(day: u32, pesos: u64, dollars: u64, energy: u32) -> String {
     format!("Día {day}  ${pesos}  US${dollars}  Energía {energy}")

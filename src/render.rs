@@ -299,6 +299,25 @@ pub fn draw_status(day: u32, pesos: u64, dollars: u64, energy: u32) {
     draw_text(&status, 6.0, 13.0, 16.0, DIALOG_BORDER);
 }
 
+/// The size of every text in the game.
+const TEXT_SIZE: u16 = 16;
+
+/// Prepares every letter the game can show, before the first frame. macroquad
+/// otherwise adds letters as they first appear, and when its letter texture has
+/// to grow in the middle of the game, text turns into black squares.
+pub fn preload_letters() {
+    let letters: Vec<char> = (' '..='~').chain("áéíóúÁÉÍÓÚñÑüÜ¿¡".chars()).collect();
+    get_default_font().populate_font_cache(&letters, TEXT_SIZE);
+}
+
+/// Shows what to do next in a strip along the bottom of the screen.
+pub fn draw_hint(message: &str) {
+    let top = GAME_HEIGHT - 16.0;
+    draw_rectangle(2.0, top, GAME_WIDTH - 4.0, 14.0, DIALOG_BORDER);
+    draw_rectangle(3.0, top + 1.0, GAME_WIDTH - 6.0, 12.0, DIALOG_FILL);
+    draw_text(message, 6.0, top + 11.0, 16.0, DIALOG_BORDER);
+}
+
 /// A titled meter, such as the player's patience.
 fn draw_bar(title: &str, value: u32, max: u32, x: f32, y: f32) {
     const WIDTH: f32 = 104.0;

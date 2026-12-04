@@ -12,12 +12,13 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 
 ## What you can do today
 
+- Read a short intro, and follow the hint at the bottom of the screen that says what to do next.
 - Walk around a neighborhood with a plaza, avenues, a kiosk, a bank and your home, with a camera that follows you.
 - Talk to a neighbor who hires you to do her paperwork.
 - Step into the door of "Ventanilla 3" and face the clerk in a turn-based encounter.
 - Win by getting the paperwork done before you run out of patience, then go back and get paid.
 - Hand out flyers for the kiosk: safer than paperwork, but it pays less.
-- Turn your pesos into dollars at the bank before inflation eats them.
+- Turn your pesos into dollars at the bank before inflation eats them. The dollar goes up and down every day.
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
 
 | Action | Effect |

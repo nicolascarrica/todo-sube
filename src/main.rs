@@ -64,6 +64,8 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     let mut game = Game::new(map::neighborhood(), Player::new(START.0, START.1));
+    game.start_intro();
+    render::preload_letters();
     let sheet = TileSheet::load();
     rand::srand(macroquad::miniquad::date::now() as u64);
 
@@ -101,7 +103,8 @@ async fn main() {
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
         render::draw_status(game.day, game.wallet.balance(), game.dollars, game.energy);
         match game.state {
-            State::Walking => {}
+            State::Walking => render::draw_hint(text::hint(game.hint())),
+            State::Intro { page } => render::draw_dialog(text::INTRO[page]),
             State::Reading { message, .. } => render::draw_dialog(message),
             State::Payment { job, pesos } => {
                 let message = match job {
@@ -110,9 +113,12 @@ async fn main() {
                 };
                 render::draw_dialog(&message);
             }
+            State::NewDay { previous_rate } => {
+                render::draw_dialog(&text::new_day(previous_rate, game.dollar_rate));
+            }
             State::Exchanging { buy } => {
-                let rate = economy::dollar_rate(game.day);
-                let (dollars, _) = economy::buy_dollars(game.wallet.balance(), game.day);
+                let rate = game.dollar_rate;
+                let (dollars, _) = economy::buy_dollars(game.wallet.balance(), rate);
                 render::draw_dialog(&text::bank_offer(rate, dollars, buy));
             }
             State::Fighting(fight) => sheet.draw_encounter(&fight),

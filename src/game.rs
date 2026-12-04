@@ -1,4 +1,4 @@
-use crate::economy::{buy_dollars, errand_pay, flyers_pay};
+use crate::economy::{buy_dollars, dollar_rate, dollar_trend, errand_pay, flyers_pay};
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
 use crate::flyers::Flyers;
@@ -23,15 +23,31 @@ pub enum Job {
     Flyers,
 }
 
+/// What the player should do next, shown while walking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hint {
+    TalkToNeighbor,
+    GoToWindow,
+    CollectFromNeighbor,
+    VisitKiosk,
+    DeliverFlyers,
+    CollectAtKiosk,
+    Sleep,
+}
+
 /// What the game is doing right now. Each state accepts different input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
+    /// The opening pages that explain the goal and the controls.
+    Intro { page: usize },
     /// The player moves around the map.
     Walking,
     /// A dialog box is open; the player cannot move until it is closed.
     Reading { message: &'static str, then: Then },
     /// A dialog announcing money just received.
     Payment { job: Job, pesos: u64 },
+    /// The dialog on waking up, announcing how the dollar moved.
+    NewDay { previous_rate: u64 },
     /// The bank asks whether to turn pesos into dollars. `buy` is the highlighted answer.
     Exchanging { buy: bool },
     /// A turn-based encounter takes over the screen.
@@ -74,6 +90,8 @@ pub struct Game {
     pub wallet: Wallet,
     /// US dollars saved. Inflation does not touch them.
     pub dollars: u64,
+    /// Today's price of one dollar, in pesos. It changes while sleeping.
+    pub dollar_rate: u64,
 }
 
 impl Game {
@@ -91,6 +109,31 @@ impl Game {
             errands_completed: 0,
             wallet: Wallet::new(),
             dollars: 0,
+            dollar_rate: dollar_trend(1),
+        }
+    }
+
+    /// Shows the opening pages.
+    pub fn start_intro(&mut self) {
+        self.state = State::Intro { page: 0 };
+    }
+
+    /// The most useful thing to do now. Money waiting to be collected comes first.
+    pub fn hint(&self) -> Hint {
+        if self.errand == Errand::Stamped {
+            Hint::CollectFromNeighbor
+        } else if self.flyers.all_delivered() {
+            Hint::CollectAtKiosk
+        } else if self.flyers != Flyers::NotCarrying {
+            Hint::DeliverFlyers
+        } else if self.energy == 0 {
+            Hint::Sleep
+        } else {
+            match self.errand {
+                Errand::NotOffered => Hint::TalkToNeighbor,
+                Errand::Accepted => Hint::GoToWindow,
+                Errand::Stamped | Errand::Paid => Hint::VisitKiosk,
+            }
         }
     }
 
@@ -98,8 +141,10 @@ impl Game {
     pub fn walk(&mut self, direction: Direction) {
         match self.state {
             State::Walking => {}
-            State::Reading { .. }
+            State::Intro { .. }
+            | State::Reading { .. }
             | State::Payment { .. }
+            | State::NewDay { .. }
             | State::Exchanging { .. }
             | State::Fighting(_) => return,
         }
@@ -160,7 +205,7 @@ impl Game {
 
     /// Offers dollars, if the player can afford at least one.
     fn visit_bank(&mut self) {
-        match buy_dollars(self.wallet.balance(), self.day) {
+        match buy_dollars(self.wallet.balance(), self.dollar_rate) {
             (0, _) => self.read(text::BANK_TOO_POOR),
             // "No" starts highlighted, so mashing confirm never buys by accident.
             _ => self.state = State::Exchanging { buy: false },
@@ -169,7 +214,7 @@ impl Game {
 
     /// Turns as many pesos as possible into whole dollars.
     fn exchange(&mut self) {
-        let (dollars, cost) = buy_dollars(self.wallet.balance(), self.day);
+        let (dollars, cost) = buy_dollars(self.wallet.balance(), self.dollar_rate);
         if self.wallet.spend(cost) {
             self.dollars += dollars;
             self.read(text::BANK_BOUGHT);
@@ -225,14 +270,16 @@ impl Game {
     }
 
     /// A new day. A finished errand makes room for another one.
-    fn sleep(&mut self) {
+    fn sleep(&mut self, roll: u32) {
         self.day += 1;
         self.energy = DAILY_ENERGY;
         self.errand = match self.errand {
             Errand::Paid => Errand::NotOffered,
             unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Stamped) => unfinished,
         };
-        self.read(text::NEW_DAY);
+        let previous_rate = self.dollar_rate;
+        self.dollar_rate = dollar_rate(self.day, roll);
+        self.state = State::NewDay { previous_rate };
     }
 
     /// Opens a dialog that goes back to walking.
@@ -269,7 +316,11 @@ impl Game {
     /// Moves the menu cursor during an encounter.
     pub fn navigate(&mut self, direction: Direction) {
         match &mut self.state {
-            State::Walking | State::Reading { .. } | State::Payment { .. } => {}
+            State::Intro { .. }
+            | State::Walking
+            | State::Reading { .. }
+            | State::Payment { .. }
+            | State::NewDay { .. } => {}
             State::Exchanging { buy } => *buy = !*buy, // Two answers: any arrow switches.
             State::Fighting(fight) => match (fight.phase, direction) {
                 (Phase::Choosing, Direction::Up) => fight.cursor_up(),
@@ -281,9 +332,15 @@ impl Game {
     }
 
     /// Handles the confirm key. `rolls` are two random numbers from 0 to 99,
-    /// used if confirming plays a turn.
+    /// used if confirming plays a turn or starts a new day.
     pub fn confirm(&mut self, rolls: (u32, u32)) {
         match &mut self.state {
+            State::Intro { page } => {
+                *page += 1;
+                if *page == text::INTRO.len() {
+                    self.state = State::Walking;
+                }
+            }
             State::Walking => {
                 let facing_neighbor = self.player.next_tile(self.player.facing) == Some(NEIGHBOR);
                 if self.step.is_none() && facing_neighbor {
@@ -297,9 +354,9 @@ impl Game {
                     self.energy -= 1;
                     self.state = State::Fighting(Encounter::new());
                 }
-                Then::Sleep => self.sleep(),
+                Then::Sleep => self.sleep(rolls.0),
             },
-            State::Payment { .. } => self.state = State::Walking,
+            State::Payment { .. } | State::NewDay { .. } => self.state = State::Walking,
             State::Exchanging { buy: true } => self.exchange(),
             State::Exchanging { buy: false } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
@@ -453,12 +510,13 @@ mod tests {
     #[test]
     fn the_bank_sells_whole_dollars() {
         let mut game = game_next_to_neighbor();
-        game.wallet.earn(2500);
+        game.wallet.earn(3500);
         game.arrive_at(Place::Bank);
         game.navigate(Direction::Down); // Highlight "yes".
         game.confirm(NO_ROLLS);
         assert_eq!(game.dollars, 2);
         assert_eq!(game.wallet.balance(), 500);
+        assert_eq!(game.dollar_rate, 1500);
     }
 
     #[test]
@@ -477,6 +535,31 @@ mod tests {
         let mut game = game_next_to_neighbor();
         game.arrive_at(Place::Bank);
         assert!(matches!(game.state, State::Reading { .. }));
+    }
+
+    #[test]
+    fn the_intro_ends_after_its_last_page() {
+        let mut game = game_next_to_neighbor();
+        game.start_intro();
+        for _ in 0..text::INTRO.len() {
+            assert!(matches!(game.state, State::Intro { .. }));
+            game.confirm(NO_ROLLS);
+        }
+        assert_eq!(game.state, State::Walking);
+    }
+
+    #[test]
+    fn the_hint_follows_the_errand() {
+        let mut game = game_next_to_neighbor();
+        assert_eq!(game.hint(), Hint::TalkToNeighbor);
+        game.errand = Errand::Accepted;
+        assert_eq!(game.hint(), Hint::GoToWindow);
+        game.errand = Errand::Stamped;
+        assert_eq!(game.hint(), Hint::CollectFromNeighbor);
+        game.errand = Errand::Paid;
+        assert_eq!(game.hint(), Hint::VisitKiosk);
+        game.energy = 0;
+        assert_eq!(game.hint(), Hint::Sleep);
     }
 
     #[test]

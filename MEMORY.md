@@ -42,7 +42,11 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 - **2026-12-03** — Economy (replaces "prices outrun pay"): the house costs a fixed US$100; pay and prices follow 8% daily inflation in pesos; dollars (bought at the bank) keep value; each completed errand raises pay by 10% up to triple; days pass only when sleeping at home. No game over: ending depends on the day (≤15 great, ≤25 damp house, later for the grandchildren). Currency controls come later as stage 2.
 
-- **2026-12-04** — Direction (Nicolas): the experience of struggling in Argentina where everything conspires against you, in this simple game (original content only). Each day has energy for 2 activities; sleeping restores it. Second job: flyers for the kiosk (bank + apartment building, no fight, pays $2000 on day 1). Each paperwork try or flyer stack costs 1 energy. Explain things to him one at a time, in plain words (he felt lost with a long table plus questions).
+- **2026-12-04** — Direction (Nicolas): the experience of struggling in Argentina where everything conspires against you, in this simple game (original content only). Each day has energy for 2 activities; sleeping restores it. Second job: flyers for the kiosk (bank + apartment building, no fight). Each paperwork try or flyer stack costs 1 energy. Explain things to him one at a time, in plain words (he felt lost with a long table plus questions).
+
+- **2026-12-04** — Dollar (Nicolas): goes up or down each day, never below $1400. Implemented as the inflation trend ±15% from a roll passed in on sleeping; starts at $1500. Pay and yerba scaled ×1.5 to keep balance (errand $7500, flyers $3000, yerba $1500).
+
+- **2026-12-04** — Next missions (Nicolas): bike delivery for a pizzeria (limited steps before it gets cold) and dog walking for a vet (collect dogs, sometimes one escapes). They appear when the map grows, after the player completes the first two missions (errand and flyers). Rejected: queueing for a retiree. He also wants more things in the city, and the game must explain what to do.
 
 ## Tech
 
@@ -57,6 +61,7 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 - Rust stable 1.100.1; `macroquad` 0.4.16. Repo on GitHub (Nicolas pushes). `README.md` (English) with screenshots in `docs/`; keep it in sync.
 - Logic (no macroquad, unit tested): `economy.rs`, `flyers.rs`, `tile.rs` (`Tile` with `Facade`, `Place`, `Prop`), `map.rs` (30×20 town drawn as text, legend there; `test_map` for tests), `player.rs`, `game.rs` (states, step movement, neighbor at (19,5), start (5,5)), `camera.rs`, `encounter.rs`, `errand.rs`, `wallet.rs`. `text.rs` holds player-facing strings.
+- Known trap: macroquad text turned into black squares when its glyph atlas grew mid-game; fixed with `render::preload_letters` (add any new special character there).
 - Drawing: `render.rs` (240×160 canvas, Kenney sheet 27 columns, world camera + fixed screen camera, row-by-row depth, autotiled buildings/lawns/water).
 - Encounter: paperwork clerk, Patience 20 vs Paperwork 24; Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+4), Termo (+10, +6, +2, then cold; resets each fight). Balance not yet tuned with player feedback.
 - Errand: neighbor hires you, win at the window, get paid (follows inflation), renews after sleeping.
@@ -65,11 +70,11 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 ## Next steps
 
-1. Bank sells dollars (all whole dollars at once, free of energy), dollars on screen: done.
-2. Buy the house with US$100 and show the ending text. Re-tune ending days now that there are two jobs.
-3. Crisis events: rules change on waking up.
-4. Kiosk sells yerba (3 sips per packet, about US$1).
-5. More mission types from everyday Argentine life.
+1. Done: daily dollar swing; intro pages and bottom hint line.
+2. Unlock after errand + flyers are done once: bigger map with more city things.
+3. Bike delivery mission, then dog walking.
+4. Buy the house with US$100 and show the ending (the intro already promises it). Re-tune ending days.
+5. Crisis events; kiosk sells yerba (3 sips per packet, about US$1).
 6. Tune encounter balance; juice (animated bars, shake, transition). Interiors, more neighbors.
 
 ## Open questions

@@ -1,16 +1,21 @@
 //! Money rules: inflation, the dollar, the errand pay and the goal.
-//! Pure game logic. Every price depends only on the day, so it is easy to test.
+//! Pure game logic. Prices depend on the day, and random rolls are passed in,
+//! so it is easy to test.
 
 /// How much prices rise from one day to the next (0.08 is 8%).
 const DAILY_INFLATION: f64 = 0.08;
 /// Pesos per US dollar on day 1.
-const FIRST_DOLLAR_RATE: f64 = 1000.0;
+const FIRST_DOLLAR_RATE: f64 = 1500.0;
+/// The dollar never goes below this many pesos.
+const MIN_DOLLAR_RATE: u64 = 1400;
+/// How far the dollar can stray from inflation on a given day, in percent.
+const MAX_SWING: i64 = 15;
 /// What an errand pays on day 1, in pesos, for someone nobody knows yet.
-const FIRST_ERRAND_PAY: f64 = 5000.0;
+const FIRST_ERRAND_PAY: f64 = 7500.0;
 /// What handing out flyers pays on day 1, in pesos.
-const FIRST_FLYERS_PAY: f64 = 2000.0;
+const FIRST_FLYERS_PAY: f64 = 3000.0;
 /// What a packet of yerba costs on day 1, in pesos.
-const FIRST_YERBA_PRICE: f64 = 1000.0;
+const FIRST_YERBA_PRICE: f64 = 1500.0;
 /// Extra pay for each errand already completed (0.1 is 10% of the starting pay).
 const FAME_BONUS: f64 = 0.1;
 /// Errands after this many no longer raise the pay: it stops at triple.
@@ -34,9 +39,18 @@ fn price_index(day: u32) -> f64 {
     (1.0 + DAILY_INFLATION).powf(f64::from(day.saturating_sub(1)))
 }
 
-/// Pesos needed to buy one US dollar.
-pub fn dollar_rate(day: u32) -> u64 {
+/// Pesos per US dollar if it simply followed inflation.
+pub fn dollar_trend(day: u32) -> u64 {
     (FIRST_DOLLAR_RATE * price_index(day)).round() as u64
+}
+
+/// The dollar on a given day: the trend, moved up or down by a random `roll`
+/// from 0 to 99.
+pub fn dollar_rate(day: u32, roll: u32) -> u64 {
+    // Spreads the roll evenly from -MAX_SWING to +MAX_SWING.
+    let swing = i64::from(roll.min(99)) * (2 * MAX_SWING + 1) / 100 - MAX_SWING;
+    let rate = dollar_trend(day) as f64 * (100 + swing) as f64 / 100.0;
+    (rate.round() as u64).max(MIN_DOLLAR_RATE)
 }
 
 pub fn yerba_price(day: u32) -> u64 {
@@ -55,8 +69,7 @@ pub fn flyers_pay(day: u32) -> u64 {
 }
 
 /// How many whole dollars `pesos` can buy, and what they cost in pesos.
-pub fn buy_dollars(pesos: u64, day: u32) -> (u64, u64) {
-    let rate = dollar_rate(day);
+pub fn buy_dollars(pesos: u64, rate: u64) -> (u64, u64) {
     let dollars = pesos / rate;
     (dollars, dollars * rate)
 }
@@ -83,7 +96,7 @@ mod tests {
             wallet.earn(errand_pay(day, day - 1));
             wallet.spend(yerba_price(day));
 
-            let (bought, cost) = buy_dollars(wallet.balance(), day);
+            let (bought, cost) = buy_dollars(wallet.balance(), dollar_trend(day));
             if saves_in_dollars {
                 assert!(wallet.spend(cost));
                 dollars += bought;
@@ -112,7 +125,7 @@ mod tests {
 
     #[test]
     fn everything_goes_up() {
-        assert!(dollar_rate(2) > dollar_rate(1));
+        assert!(dollar_trend(2) > dollar_trend(1));
         assert!(yerba_price(2) > yerba_price(1));
         assert!(errand_pay(2, 0) > errand_pay(1, 0));
     }
@@ -120,7 +133,7 @@ mod tests {
     #[test]
     fn an_errand_is_worth_the_same_dollars_whatever_the_day() {
         for day in [1, 10, 30] {
-            let dollars = errand_pay(day, 0) as f64 / dollar_rate(day) as f64;
+            let dollars = errand_pay(day, 0) as f64 / dollar_trend(day) as f64;
             assert!((dollars - 5.0).abs() < 0.01, "day {day}: {dollars}");
         }
     }
@@ -132,12 +145,27 @@ mod tests {
     }
 
     #[test]
+    fn the_dollar_can_go_down_from_one_day_to_the_next() {
+        assert!(dollar_rate(3, 0) < dollar_rate(2, 99));
+    }
+
+    #[test]
+    fn the_dollar_never_goes_below_the_floor() {
+        assert_eq!(dollar_rate(1, 0), MIN_DOLLAR_RATE);
+    }
+
+    #[test]
+    fn a_middle_roll_follows_the_trend() {
+        assert_eq!(dollar_rate(5, 50), dollar_trend(5));
+    }
+
+    #[test]
     fn fame_stops_raising_the_pay() {
         assert_eq!(errand_pay(1, MAX_FAME), errand_pay(1, MAX_FAME + 50));
     }
 
     #[test]
     fn only_whole_dollars_are_sold() {
-        assert_eq!(buy_dollars(2500, 1), (2, 2000));
+        assert_eq!(buy_dollars(3500, 1500), (2, 3000));
     }
 }
