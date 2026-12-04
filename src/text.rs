@@ -2,6 +2,7 @@
 //! Line breaks are manual: keep lines under about 28 characters so they fit on screen.
 
 use crate::game::Hint;
+use crate::tile::Place;
 
 /// The opening pages.
 pub const INTRO: [&str; 3] = [
@@ -17,15 +18,34 @@ Flechas: andar. Z: hablar.",
 ];
 
 /// The line at the bottom of the screen that says what to do next.
-pub fn hint(hint: Hint) -> &'static str {
-    match hint {
+pub fn hint(hint: Hint) -> String {
+    let fixed = match hint {
         Hint::TalkToNeighbor => "Hablá con la vecina (Z)",
         Hint::GoToWindow => "Andá a TRÁMITES",
         Hint::CollectFromNeighbor => "Cobrale a la vecina",
         Hint::VisitKiosk => "Pasá por el KIOSCO",
         Hint::DeliverFlyers => "Volantes: BANCO y DEPTOS",
         Hint::CollectAtKiosk => "Cobrá en el KIOSCO",
+        Hint::VisitPizzeria => "Nuevo: PIZZERÍA, al este",
+        Hint::DeliverPizza { target, steps_left } => {
+            return format!("Pizza a {}: {steps_left} pasos", sign(target));
+        }
         Hint::Sleep => "Sin energía: andá a TU CASA",
+    };
+    fixed.to_owned()
+}
+
+/// The name written over each door.
+pub fn sign(place: Place) -> &'static str {
+    match place {
+        Place::Home => "TU CASA",
+        Place::Kiosk => "KIOSCO",
+        Place::PaperworkWindow => "TRÁMITES",
+        Place::Bank => "BANCO",
+        Place::Building => "DEPTOS",
+        Place::Pizzeria => "PIZZERÍA",
+        Place::Vet => "VETERINARIA",
+        Place::Chalet => "CHALET",
     }
 }
 
@@ -38,12 +58,18 @@ pub fn neighbor_pays(pesos: u64) -> String {
 }
 pub const NEIGHBOR_THANKS: &str = "Hoy no tengo más nada.\nPasá mañana, corazón.";
 
-// Signs over the doors
-pub const SIGN_HOME: &str = "TU CASA";
-pub const SIGN_KIOSK: &str = "KIOSCO";
-pub const SIGN_WINDOW: &str = "TRÁMITES";
-pub const SIGN_BANK: &str = "BANCO";
-pub const SIGN_BUILDING: &str = "DEPTOS";
+// East side
+pub const TOWN_OPENS: &str = "¡Se abrió el centro!\nSeguí la calle al este:\nhay changas nuevas.";
+pub const PIZZA_ORDER: &str = "\"¡Volá en la bici!\nQue no llegue fría.\"";
+pub const PIZZA_HURRY: &str = "\"¿Todavía acá?\nSe enfría.\"";
+pub const PIZZA_TIRED: &str = "\"Así de cansado no te\ndoy la bici.\"";
+pub const PIZZA_COLD: &str = "La pizza llegó a\ntemperatura ambiente.\nNo te la pagan.";
+pub const VET: &str = "Veterinaria. Pronto\nvan a buscar paseador.";
+pub const CHALET: &str = "Ladra un perro.\nNo atiende nadie.";
+/// Shown when a customer pays for a pizza.
+pub fn customer_pays(pesos: u64) -> String {
+    format!("\"¡Calentita!\"\nTe pagan ${pesos}.")
+}
 
 // Other places
 pub const HOME: &str = "Tu casa. Alquilada.\nTe tirás a dormir...";

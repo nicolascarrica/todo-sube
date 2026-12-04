@@ -1,4 +1,5 @@
 mod camera;
+mod delivery;
 // Temporary allow: yerba, the house and the endings are not connected yet.
 #[allow(dead_code)]
 mod economy;
@@ -103,13 +104,14 @@ async fn main() {
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
         render::draw_status(game.day, game.wallet.balance(), game.dollars, game.energy);
         match game.state {
-            State::Walking => render::draw_hint(text::hint(game.hint())),
+            State::Walking => render::draw_hint(&text::hint(game.hint())),
             State::Intro { page } => render::draw_dialog(text::INTRO[page]),
             State::Reading { message, .. } => render::draw_dialog(message),
             State::Payment { job, pesos } => {
                 let message = match job {
                     Job::Errand => text::neighbor_pays(pesos),
                     Job::Flyers => text::kiosk_pays(pesos),
+                    Job::Delivery => text::customer_pays(pesos),
                 };
                 render::draw_dialog(&message);
             }

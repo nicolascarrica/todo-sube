@@ -1,8 +1,11 @@
-use crate::economy::{buy_dollars, dollar_rate, dollar_trend, errand_pay, flyers_pay};
+use crate::delivery::Delivery;
+use crate::economy::{
+    buy_dollars, delivery_pay, dollar_rate, dollar_trend, errand_pay, flyers_pay,
+};
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
 use crate::flyers::Flyers;
-use crate::map::Map;
+use crate::map::{town, Map};
 use crate::player::{Direction, Player};
 use crate::text;
 use crate::tile::{Place, Tile};
@@ -21,6 +24,7 @@ pub enum Then {
 pub enum Job {
     Errand,
     Flyers,
+    Delivery,
 }
 
 /// What the player should do next, shown while walking.
@@ -32,6 +36,8 @@ pub enum Hint {
     VisitKiosk,
     DeliverFlyers,
     CollectAtKiosk,
+    VisitPizzeria,
+    DeliverPizza { target: Place, steps_left: u32 },
     Sleep,
 }
 
@@ -56,6 +62,8 @@ pub enum State {
 
 /// Time it takes to walk from one tile to the next.
 const STEP_SECONDS: f32 = 0.22;
+/// Riding the delivery bike is faster than walking.
+const RIDING_STEP_SECONDS: f32 = 0.13;
 
 /// Where the neighbor stands, as (column, row).
 pub const NEIGHBOR: (usize, usize) = (19, 5);
@@ -82,6 +90,12 @@ pub struct Game {
     steps_taken: u32,
     pub errand: Errand,
     pub flyers: Flyers,
+    flyer_rounds_completed: u32,
+    /// The pizza being delivered, if any.
+    pub delivery: Option<Delivery>,
+    orders_taken: usize,
+    /// Whether the east side of town is open.
+    pub expanded: bool,
     /// Spent by trying the paperwork or taking flyers; sleeping restores it.
     pub energy: u32,
     /// Starts at 1 and advances only by sleeping.
@@ -104,6 +118,10 @@ impl Game {
             steps_taken: 0,
             errand: Errand::NotOffered,
             flyers: Flyers::NotCarrying,
+            flyer_rounds_completed: 0,
+            delivery: None,
+            orders_taken: 0,
+            expanded: false,
             energy: DAILY_ENERGY,
             day: 1,
             errands_completed: 0,
@@ -120,7 +138,9 @@ impl Game {
 
     /// The most useful thing to do now. Money waiting to be collected comes first.
     pub fn hint(&self) -> Hint {
-        if self.errand == Errand::Stamped {
+        if let Some(Delivery { target, steps_left }) = self.delivery {
+            Hint::DeliverPizza { target, steps_left }
+        } else if self.errand == Errand::Stamped {
             Hint::CollectFromNeighbor
         } else if self.flyers.all_delivered() {
             Hint::CollectAtKiosk
@@ -128,6 +148,8 @@ impl Game {
             Hint::DeliverFlyers
         } else if self.energy == 0 {
             Hint::Sleep
+        } else if self.expanded && self.orders_taken == 0 {
+            Hint::VisitPizzeria
         } else {
             match self.errand {
                 Errand::NotOffered => Hint::TalkToNeighbor,
@@ -171,7 +193,11 @@ impl Game {
         let Some(step) = &mut self.step else {
             return;
         };
-        step.progress += seconds / STEP_SECONDS;
+        let duration = match self.delivery {
+            Some(_) => RIDING_STEP_SECONDS,
+            None => STEP_SECONDS,
+        };
+        step.progress += seconds / duration;
         if step.progress < 1.0 {
             return;
         }
@@ -179,8 +205,23 @@ impl Game {
         self.step = None;
         self.steps_taken += 1;
 
+        let tile = self.map[self.player.row][self.player.column];
+        if let Some(delivery) = &mut self.delivery {
+            // Reaching the customer with the very last step still counts.
+            if tile == Tile::Door(delivery.target) {
+                self.delivery = None;
+                self.pay(Job::Delivery, delivery_pay(self.day));
+                return;
+            }
+            if delivery.step() {
+                self.delivery = None;
+                self.read(text::PIZZA_COLD);
+                return;
+            }
+        }
+
         // React only on arrival, so bumping a wall while on a door does nothing.
-        if let Tile::Door(place) = self.map[self.player.row][self.player.column] {
+        if let Tile::Door(place) = tile {
             self.arrive_at(place);
         }
     }
@@ -189,6 +230,9 @@ impl Game {
         let (message, then) = match place {
             Place::Home => (text::HOME, Then::Sleep),
             Place::Kiosk => return self.visit_kiosk(),
+            Place::Pizzeria => return self.visit_pizzeria(),
+            Place::Vet => (text::VET, Then::Walk),
+            Place::Chalet => (text::CHALET, Then::Walk),
             Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
             Place::Bank => return self.visit_bank(),
             Place::Building if self.flyers.deliver(place) => (text::FLYER_AT_BUILDING, Then::Walk),
@@ -221,10 +265,39 @@ impl Game {
         }
     }
 
+    /// Hands out the next order, if the player is free and has energy.
+    fn visit_pizzeria(&mut self) {
+        let message = if self.delivery.is_some() {
+            text::PIZZA_HURRY
+        } else if self.energy == 0 {
+            text::PIZZA_TIRED
+        } else {
+            self.energy -= 1;
+            let order = Delivery::order(self.orders_taken);
+            self.orders_taken += 1;
+            self.delivery = Some(order);
+            text::PIZZA_ORDER
+        };
+        self.read(message);
+    }
+
+    /// Opens the east side of town once the two first jobs have been done.
+    fn close_payment(&mut self) {
+        let ready = self.errands_completed > 0 && self.flyer_rounds_completed > 0;
+        if ready && !self.expanded {
+            self.expanded = true;
+            self.map = town();
+            self.read(text::TOWN_OPENS);
+        } else {
+            self.state = State::Walking;
+        }
+    }
+
     /// Collects the pay for delivered flyers, or hands out a new stack.
     fn visit_kiosk(&mut self) {
         if self.flyers.all_delivered() {
             self.flyers = Flyers::NotCarrying;
+            self.flyer_rounds_completed += 1;
             self.pay(Job::Flyers, flyers_pay(self.day));
             return;
         }
@@ -273,6 +346,7 @@ impl Game {
     fn sleep(&mut self, roll: u32) {
         self.day += 1;
         self.energy = DAILY_ENERGY;
+        self.delivery = None; // Yesterday's pizza is not going anywhere.
         self.errand = match self.errand {
             Errand::Paid => Errand::NotOffered,
             unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Stamped) => unfinished,
@@ -356,7 +430,8 @@ impl Game {
                 }
                 Then::Sleep => self.sleep(rolls.0),
             },
-            State::Payment { .. } | State::NewDay { .. } => self.state = State::Walking,
+            State::Payment { .. } => self.close_payment(),
+            State::NewDay { .. } => self.state = State::Walking,
             State::Exchanging { buy: true } => self.exchange(),
             State::Exchanging { buy: false } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
@@ -560,6 +635,54 @@ mod tests {
         assert_eq!(game.hint(), Hint::VisitKiosk);
         game.energy = 0;
         assert_eq!(game.hint(), Hint::Sleep);
+    }
+
+    #[test]
+    fn the_town_opens_after_both_first_jobs() {
+        let mut game = game_next_to_neighbor();
+        game.errand = Errand::Stamped;
+        game.confirm(NO_ROLLS); // Get paid for the errand.
+        game.confirm(NO_ROLLS); // Close.
+        assert!(!game.expanded);
+        game.arrive_at(Place::Kiosk);
+        game.arrive_at(Place::Bank);
+        game.arrive_at(Place::Building);
+        game.arrive_at(Place::Kiosk);
+        game.confirm(NO_ROLLS);
+        assert!(game.expanded);
+        assert_eq!(game.map, town());
+    }
+
+    #[test]
+    fn a_pizza_delivered_with_the_last_step_is_paid() {
+        let mut game = game_below_door();
+        game.delivery = Some(Delivery {
+            target: Place::PaperworkWindow,
+            steps_left: 1,
+        });
+        full_step(&mut game, Direction::Up);
+        assert_eq!(game.wallet.balance(), delivery_pay(1));
+        assert_eq!(game.delivery, None);
+    }
+
+    #[test]
+    fn a_cold_pizza_pays_nothing() {
+        let mut game = game_below_door();
+        game.delivery = Some(Delivery {
+            target: Place::Bank,
+            steps_left: 1,
+        });
+        full_step(&mut game, Direction::Right);
+        assert_eq!(game.wallet.balance(), 0);
+        assert_eq!(game.delivery, None);
+    }
+
+    #[test]
+    fn taking_an_order_costs_energy() {
+        let mut game = game_next_to_neighbor();
+        game.arrive_at(Place::Pizzeria);
+        assert!(game.delivery.is_some());
+        assert_eq!(game.energy, DAILY_ENERGY - 1);
     }
 
     #[test]

@@ -14,6 +14,8 @@ const MAX_SWING: i64 = 15;
 const FIRST_ERRAND_PAY: f64 = 7500.0;
 /// What handing out flyers pays on day 1, in pesos.
 const FIRST_FLYERS_PAY: f64 = 3000.0;
+/// What delivering a pizza on time pays on day 1, in pesos.
+const FIRST_DELIVERY_PAY: f64 = 6000.0;
 /// What a packet of yerba costs on day 1, in pesos.
 const FIRST_YERBA_PRICE: f64 = 1500.0;
 /// Extra pay for each errand already completed (0.1 is 10% of the starting pay).
@@ -66,6 +68,10 @@ pub fn errand_pay(day: u32, completed: u32) -> u64 {
 /// Flyers only follow inflation: nobody gets famous handing them out.
 pub fn flyers_pay(day: u32) -> u64 {
     (FIRST_FLYERS_PAY * price_index(day)).round() as u64
+}
+
+pub fn delivery_pay(day: u32) -> u64 {
+    (FIRST_DELIVERY_PAY * price_index(day)).round() as u64
 }
 
 /// How many whole dollars `pesos` can buy, and what they cost in pesos.

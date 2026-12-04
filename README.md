@@ -19,6 +19,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Win by getting the paperwork done before you run out of patience, then go back and get paid.
 - Hand out flyers for the kiosk: safer than paperwork, but it pays less.
 - Turn your pesos into dollars at the bank before inflation eats them. The dollar goes up and down every day.
+- Do both jobs once and the east side of town opens, with a pizzeria: ride the delivery before the pizza goes cold.
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
 
 | Action | Effect |
@@ -59,7 +60,7 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 | `src/player.rs` | Position, facing and collisions |
 | `src/game.rs` | Game states and step-by-step movement |
 | `src/encounter.rs` | Turn-based encounter rules; random rolls are passed in |
-| `src/errand.rs`, `src/flyers.rs` | The two paid jobs |
+| `src/errand.rs`, `src/flyers.rs`, `src/delivery.rs` | The paid jobs |
 | `src/economy.rs`, `src/wallet.rs` | Inflation rules and the player's money |
 | `src/text.rs` | Player-facing strings |
 | `src/render.rs` | All drawing, including automatic building and lawn edges |

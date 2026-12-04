@@ -14,6 +14,10 @@ pub enum Place {
     Bank,
     /// An apartment building.
     Building,
+    Pizzeria,
+    Vet,
+    /// A house in the new part of town.
+    Chalet,
 }
 
 /// Street furniture standing on the sidewalk or the street.

@@ -9,7 +9,7 @@ use crate::encounter::{Action, Encounter, Phase, MAX_PAPERWORK, MAX_PATIENCE};
 use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
 use crate::text;
-use crate::tile::{Facade, Place, Prop, Tile};
+use crate::tile::{Facade, Prop, Tile};
 
 /// Size of one tile in game pixels.
 const TILE_SIZE: f32 = 16.0;
@@ -364,13 +364,7 @@ fn draw_signs(map: &Map) {
             let Tile::Door(place) = tile else {
                 continue;
             };
-            let name = match place {
-                Place::Home => text::SIGN_HOME,
-                Place::Kiosk => text::SIGN_KIOSK,
-                Place::PaperworkWindow => text::SIGN_WINDOW,
-                Place::Bank => text::SIGN_BANK,
-                Place::Building => text::SIGN_BUILDING,
-            };
+            let name = text::sign(*place);
             let width = measure_text(name, None, 16, 1.0).width.ceil();
             let x = ((column as f32 + 0.5) * TILE_SIZE - width / 2.0).round();
             let y = (row as f32 - 1.5) * TILE_SIZE;

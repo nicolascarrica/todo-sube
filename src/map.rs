@@ -1,46 +1,57 @@
 use crate::tile::{Facade, Place, Prop, Tile};
 
 /// Map size in tiles.
-pub const MAP_COLS: usize = 30;
+pub const MAP_COLS: usize = 46;
+/// The first column of the part of town that is closed at the start.
+const CLOSED_FROM: usize = 29;
 pub const MAP_ROWS: usize = 20;
 
 /// A grid of tiles, indexed as `map[row][column]`.
 pub type Map = [[Tile; MAP_COLS]; MAP_ROWS];
 
-/// The neighborhood, one character per tile. Edit it and run the game!
+/// The town, one character per tile. Edit it and run the game!
 ///
 /// `.` sidewalk   `=` street      `-` lane line   `z` crosswalk
 /// `g` grass      `w` water       `T` tree
 /// `#` orange wall               `%` red wall
 /// doors: `H` home  `K` kiosk  `V` paperwork window  `B` bank
-///        `E` apartment building
+///        `E` apartment building  `P` pizzeria  `Q` vet  `C` chalet
 /// `l` lamp  `b` bench  `t` bin  `s` bus stop  `c` yellow car  `r` red car
-const NEIGHBORHOOD: [&str; MAP_ROWS] = [
-    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TT.......TT........T........TT",
-    "T..#####....%%%%%....#######.T",
-    "T..#####....%%%%%....#######.T",
-    "T..##H##.b..%%K%%..t.###V###.T",
-    "T............................T",
-    "T=========zz=====c======zz===T",
-    "T---------zz------------zz---T",
-    "T====r====zz=======c====zz===T",
-    "T..l....l....s.l......l....l.T",
-    "T............................T",
-    "T.Tggg.b.gggT..%%%%%..#####..T",
-    "T..gggwwwggg...%%%%%..#####..T",
-    "T.TgggwwwgggTt.%%B%%..##E##..T",
-    "T..gggwwwggg.........l.....t.T",
-    "T.Tggg.b.gggT.......TT.....TTT",
-    "T............................T",
-    "T===r========zz=======c======T",
-    "T............................T",
-    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+const TOWN: [&str; MAP_ROWS] = [
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TT.......TT........T........T...T........T...T",
+    "T..#####....%%%%%....#######...%%%%%..#####..T",
+    "T..#####....%%%%%....#######...%%%%%..#####..T",
+    "T..##H##.b..%%K%%..t.###V###...%%P%%..##Q##..T",
+    "T............................................T",
+    "T=========zz=====c======zz=============zz====T",
+    "T---------zz------------zz-------------zz----T",
+    "T====r====zz=======c====zz=======c=====zz====T",
+    "T..l....l....s.l......l....l.....l....s....l.T",
+    "T............................................T",
+    "T.Tggg.b.gggT..%%%%%..#####....#####..gggggg.T",
+    "T..gggwwwggg...%%%%%..#####....#####..ggwwgg.T",
+    "T.TgggwwwgggTt.%%B%%..##E##....##C##..ggwwgg.T",
+    "T..gggwwwggg.........l.....t..........gggggg.T",
+    "T.Tggg.b.gggT.......TT.....TT..b..T....b.....T",
+    "T............................................T",
+    "T===r========zz=======c============c===zz====T",
+    "T............................................T",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 ];
 
-/// The starting neighborhood.
+/// The whole town.
+pub fn town() -> Map {
+    parse(&TOWN)
+}
+
+/// The town at the start of the game: the east side is still hidden by trees.
 pub fn neighborhood() -> Map {
-    parse(&NEIGHBORHOOD)
+    let mut map = town();
+    for row in &mut map {
+        row[CLOSED_FROM..].fill(Tile::Tree);
+    }
+    map
 }
 
 /// Turns the text drawing into tiles. Panics on a bad drawing: it is a programming error.
@@ -75,6 +86,9 @@ fn tile_for(symbol: char) -> Tile {
         'V' => Tile::Door(Place::PaperworkWindow),
         'B' => Tile::Door(Place::Bank),
         'E' => Tile::Door(Place::Building),
+        'P' => Tile::Door(Place::Pizzeria),
+        'Q' => Tile::Door(Place::Vet),
+        'C' => Tile::Door(Place::Chalet),
         'l' => Tile::Prop(Prop::Lamp),
         'b' => Tile::Prop(Prop::Bench),
         't' => Tile::Prop(Prop::Bin),
@@ -97,6 +111,40 @@ pub fn test_map() -> Map {
     map
 }
 
+/// The fewest steps from the door of `from` to the door of `to`.
+#[cfg(test)]
+pub fn steps_between(map: &Map, from: Place, to: Place) -> u32 {
+    let door = |place| {
+        (0..MAP_ROWS)
+            .flat_map(|row| (0..MAP_COLS).map(move |column| (column, row)))
+            .find(|&(column, row)| map[row][column] == Tile::Door(place))
+            .expect("the town has every door")
+    };
+    let goal = door(to);
+    let mut seen = [[false; MAP_COLS]; MAP_ROWS];
+    let mut pending = std::collections::VecDeque::from([(door(from), 0)]);
+    while let Some(((column, row), steps)) = pending.pop_front() {
+        let blocked = !map[row][column].is_walkable() || (column, row) == crate::game::NEIGHBOR;
+        if seen[row][column] || blocked {
+            continue;
+        }
+        if (column, row) == goal {
+            return steps;
+        }
+        seen[row][column] = true;
+        // The border is all trees, so these never leave the map.
+        for next in [
+            (column - 1, row),
+            (column + 1, row),
+            (column, row - 1),
+            (column, row + 1),
+        ] {
+            pending.push_back((next, steps + 1));
+        }
+    }
+    panic!("no way from {from:?} to {to:?}");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,7 +152,7 @@ mod tests {
     /// Every door must be reachable by walking from the start.
     #[test]
     fn all_doors_and_the_neighbor_are_reachable() {
-        let map = neighborhood();
+        let map = town();
         let mut seen = [[false; MAP_COLS]; MAP_ROWS];
         let mut pending = vec![crate::game::START];
         while let Some((column, row)) = pending.pop() {
@@ -137,8 +185,17 @@ mod tests {
     }
 
     #[test]
+    fn the_new_doors_are_hidden_at_the_start() {
+        let closed = neighborhood();
+        assert!(!closed
+            .iter()
+            .flatten()
+            .any(|tile| *tile == Tile::Door(Place::Pizzeria)));
+    }
+
+    #[test]
     fn the_town_is_surrounded_by_trees() {
-        let map = neighborhood();
+        let map = town();
         assert!(map[0]
             .iter()
             .chain(&map[MAP_ROWS - 1])

@@ -26,7 +26,12 @@ impl Flyers {
         let delivered = match place {
             Place::Bank => bank,
             Place::Building => building,
-            Place::Home | Place::Kiosk | Place::PaperworkWindow => return false,
+            Place::Home
+            | Place::Kiosk
+            | Place::PaperworkWindow
+            | Place::Pizzeria
+            | Place::Vet
+            | Place::Chalet => return false,
         };
         if *delivered {
             return false;
