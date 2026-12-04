@@ -4,7 +4,7 @@ Instructions for any AI coding agent working on this project.
 
 ## Project
 
-A Game Boy Advance–style top-down RPG (inspired by the Pokémon games of that era) that satirizes everyday economic life in Argentina: inflation, red tape, currency controls, and the constant rule changes of the country.
+A Game Boy Advance–style top-down RPG (inspired by the Pokémon games of that era) that satirizes everyday economic life in Argentina: inflation, red tape, currency controls, and the constant rule changes of the country. The core feeling: trying to get ahead while everything conspires against you.
 
 - Working title: **Todo Sube** (pun on inflation and the SUBE transit card). Repo/folder: `todo-sube`.
 - Owner: Nicolas, CS student at UNLP. This project is for his portfolio (junior dev job search), to relearn Rust, and ideally to earn some income (itch.io / web game portals).
@@ -14,7 +14,9 @@ A Game Boy Advance–style top-down RPG (inspired by the Pokémon games of that 
 
 Nicolas is learning. The goal is that he understands and can explain every part of the code in a job interview.
 
-- **Guided discovery first.** Before writing a full solution, explain the approach, ask him what he thinks, and let him try. Give hints before answers.
+- **One thing at a time, in plain words.** One question or one task per message; avoid big tables and several new ideas at once.
+
+- **Guided discovery first.** Before writing a full solution, explain the approach, ask him what he thinks, and let him try. Give hints before answers. If he asks you to write it or says he is lost, write it and then explain one key idea.
 - **Small steps.** One feature or concept per step. Get it compiling and running before moving on.
 - **Explain Rust in terms of Java** when useful (he knows Java and OOP well): traits vs interfaces, enums with data vs class hierarchies, ownership vs garbage collection, `Result` vs exceptions.
 - **Explain the "why"** of each Rust concept the first time it shows up (borrowing, lifetimes, `match`, `Option`, etc.).
