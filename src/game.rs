@@ -1,6 +1,7 @@
 use crate::delivery::Delivery;
+use crate::dogs::DogWalk;
 use crate::economy::{
-    buy_dollars, delivery_pay, dollar_rate, dollar_trend, errand_pay, flyers_pay,
+    buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, errand_pay, flyers_pay,
 };
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
@@ -25,6 +26,7 @@ pub enum Job {
     Errand,
     Flyers,
     Delivery,
+    Dogs,
 }
 
 /// What the player should do next, shown while walking.
@@ -38,6 +40,10 @@ pub enum Hint {
     CollectAtKiosk,
     VisitPizzeria,
     DeliverPizza { target: Place, steps_left: u32 },
+    VisitVet,
+    PickUpDog { owner: Place },
+    CatchDog { at: (usize, usize) },
+    ReturnDogs,
     Sleep,
 }
 
@@ -94,6 +100,9 @@ pub struct Game {
     /// The pizza being delivered, if any.
     pub delivery: Option<Delivery>,
     orders_taken: usize,
+    /// The dog walk in progress, if any.
+    pub dogs: Option<DogWalk>,
+    walks_taken: usize,
     /// Whether the east side of town is open.
     pub expanded: bool,
     /// Spent by trying the paperwork or taking flyers; sleeping restores it.
@@ -121,6 +130,8 @@ impl Game {
             flyer_rounds_completed: 0,
             delivery: None,
             orders_taken: 0,
+            dogs: None,
+            walks_taken: 0,
             expanded: false,
             energy: DAILY_ENERGY,
             day: 1,
@@ -140,6 +151,12 @@ impl Game {
     pub fn hint(&self) -> Hint {
         if let Some(Delivery { target, steps_left }) = self.delivery {
             Hint::DeliverPizza { target, steps_left }
+        } else if let Some(walk) = self.dogs {
+            match (walk.loose, walk.next_owner()) {
+                (Some(at), _) => Hint::CatchDog { at },
+                (None, Some(owner)) => Hint::PickUpDog { owner },
+                (None, None) => Hint::ReturnDogs,
+            }
         } else if self.errand == Errand::Stamped {
             Hint::CollectFromNeighbor
         } else if self.flyers.all_delivered() {
@@ -150,6 +167,8 @@ impl Game {
             Hint::Sleep
         } else if self.expanded && self.orders_taken == 0 {
             Hint::VisitPizzeria
+        } else if self.expanded && self.walks_taken == 0 {
+            Hint::VisitVet
         } else {
             match self.errand {
                 Errand::NotOffered => Hint::TalkToNeighbor,
@@ -206,6 +225,11 @@ impl Game {
         self.steps_taken += 1;
 
         let tile = self.map[self.player.row][self.player.column];
+        let position = (self.player.column, self.player.row);
+        if self.dogs.as_mut().is_some_and(|walk| walk.catch(position)) {
+            self.read(text::DOG_CAUGHT);
+            return;
+        }
         if let Some(delivery) = &mut self.delivery {
             // Reaching the customer with the very last step still counts.
             if tile == Tile::Door(delivery.target) {
@@ -229,13 +253,16 @@ impl Game {
     fn arrive_at(&mut self, place: Place) {
         let (message, then) = match place {
             Place::Home => (text::HOME, Then::Sleep),
+            Place::Vet => return self.visit_vet(),
             Place::Kiosk => return self.visit_kiosk(),
             Place::Pizzeria => return self.visit_pizzeria(),
-            Place::Vet => (text::VET, Then::Walk),
+            Place::Chalet if self.pick_up_dog(place) => return,
             Place::Chalet => (text::CHALET, Then::Walk),
             Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
+            Place::Bank if self.pick_up_dog(place) => return,
             Place::Bank => return self.visit_bank(),
             Place::Building if self.flyers.deliver(place) => (text::FLYER_AT_BUILDING, Then::Walk),
+            Place::Building if self.pick_up_dog(place) => return,
             Place::Building => (text::BUILDING, Then::Walk),
             Place::PaperworkWindow => match self.errand {
                 Errand::NotOffered => (text::DOOR_NOTHING, Then::Walk),
@@ -267,7 +294,9 @@ impl Game {
 
     /// Hands out the next order, if the player is free and has energy.
     fn visit_pizzeria(&mut self) {
-        let message = if self.delivery.is_some() {
+        let message = if self.dogs.is_some() {
+            text::PIZZA_NO_DOGS
+        } else if self.delivery.is_some() {
             text::PIZZA_HURRY
         } else if self.energy == 0 {
             text::PIZZA_TIRED
@@ -279,6 +308,67 @@ impl Game {
             text::PIZZA_ORDER
         };
         self.read(message);
+    }
+
+    /// Pays for a finished walk, or starts a new one.
+    fn visit_vet(&mut self) {
+        let message = match self.dogs {
+            Some(walk) if walk.is_complete() => {
+                self.dogs = None;
+                self.pay(Job::Dogs, dog_walk_pay(self.day));
+                return;
+            }
+            Some(_) => text::VET_WAITING,
+            None if self.delivery.is_some() => text::VET_NO_PIZZA,
+            None if self.energy == 0 => text::VET_TIRED,
+            None => {
+                self.energy -= 1;
+                self.dogs = Some(DogWalk::new(self.walks_taken));
+                self.walks_taken += 1;
+                text::VET_OFFER
+            }
+        };
+        self.read(message);
+    }
+
+    /// Picks up a dog at `place`, if the walk has one waiting there.
+    fn pick_up_dog(&mut self, place: Place) -> bool {
+        let Some(walk) = &mut self.dogs else {
+            return false;
+        };
+        if !walk.pick_up(place) {
+            return false;
+        }
+        let message = if walk.loose.is_some() {
+            text::DOG_ESCAPED
+        } else {
+            text::DOG_PICKED
+        };
+        self.read(message);
+        true
+    }
+
+    /// Test shortcut: jump to the open town, rested, next to the new jobs.
+    #[cfg(debug_assertions)]
+    pub fn cheat_open_town(&mut self) {
+        self.expanded = true;
+        self.map = town();
+        self.player = Player::new(33, 5);
+        self.step = None;
+        self.energy = DAILY_ENERGY;
+        self.state = State::Walking;
+    }
+
+    /// Test shortcut: free pesos.
+    #[cfg(debug_assertions)]
+    pub fn cheat_money(&mut self) {
+        self.wallet.earn(100_000);
+    }
+
+    /// Test shortcut: full energy without sleeping.
+    #[cfg(debug_assertions)]
+    pub fn cheat_energy(&mut self) {
+        self.energy = DAILY_ENERGY;
     }
 
     /// Opens the east side of town once the two first jobs have been done.
@@ -347,6 +437,7 @@ impl Game {
         self.day += 1;
         self.energy = DAILY_ENERGY;
         self.delivery = None; // Yesterday's pizza is not going anywhere.
+        self.dogs = None; // The owners picked their dogs up.
         self.errand = match self.errand {
             Errand::Paid => Errand::NotOffered,
             unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Stamped) => unfinished,
@@ -683,6 +774,40 @@ mod tests {
         game.arrive_at(Place::Pizzeria);
         assert!(game.delivery.is_some());
         assert_eq!(game.energy, DAILY_ENERGY - 1);
+    }
+
+    #[test]
+    fn a_whole_dog_walk_gets_paid() {
+        let mut game = game_next_to_neighbor();
+        game.arrive_at(Place::Vet);
+        assert_eq!(game.energy, DAILY_ENERGY - 1);
+        for owner in [Place::Chalet, Place::Building, Place::Bank] {
+            game.arrive_at(owner);
+        }
+        let walk = game.dogs.as_mut().expect("the walk is on");
+        let hideout = walk.loose.expect("one dog ran away");
+        assert!(walk.catch(hideout));
+        game.arrive_at(Place::Vet);
+        assert_eq!(game.wallet.balance(), dog_walk_pay(1));
+        assert_eq!(game.dogs, None);
+    }
+
+    #[test]
+    fn stepping_on_the_runaway_dog_catches_it() {
+        let mut game = game_below_door();
+        let mut walk = DogWalk::new(0);
+        walk.loose = Some((4, 5));
+        game.dogs = Some(walk);
+        full_step(&mut game, Direction::Right);
+        assert_eq!(game.dogs.and_then(|walk| walk.loose), None);
+    }
+
+    #[test]
+    fn no_pizza_while_walking_dogs() {
+        let mut game = game_next_to_neighbor();
+        game.arrive_at(Place::Vet);
+        game.arrive_at(Place::Pizzeria);
+        assert_eq!(game.delivery, None);
     }
 
     #[test]

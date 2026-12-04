@@ -310,6 +310,17 @@ pub fn preload_letters() {
     get_default_font().populate_font_cache(&letters, TEXT_SIZE);
 }
 
+/// Draws a small sitting dog on a tile, in world pixels. The art pack has none.
+pub fn draw_dog((column, row): (usize, usize)) {
+    const FUR: Color = Color::new(0.55, 0.35, 0.2, 1.0);
+    let (x, y) = (column as f32 * TILE_SIZE, row as f32 * TILE_SIZE);
+    draw_rectangle(x + 4.0, y + 8.0, 8.0, 6.0, FUR); // Body.
+    draw_rectangle(x + 8.0, y + 3.0, 6.0, 6.0, FUR); // Head.
+    draw_rectangle(x + 8.0, y + 1.0, 2.0, 3.0, DIALOG_BORDER); // Ear.
+    draw_rectangle(x + 12.0, y + 5.0, 1.0, 1.0, DIALOG_BORDER); // Eye.
+    draw_rectangle(x + 2.0, y + 7.0, 2.0, 4.0, FUR); // Tail.
+}
+
 /// Shows what to do next in a strip along the bottom of the screen.
 pub fn draw_hint(message: &str) {
     let top = GAME_HEIGHT - 16.0;

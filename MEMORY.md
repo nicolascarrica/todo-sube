@@ -72,7 +72,7 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 1. Done: daily dollar swing; intro pages and bottom hint line.
 2. Done (played, works; no feedback yet on step limits): east side (46 columns, hidden by trees until errand + flyers are done once) and pizza delivery (`delivery.rs`, step limit, faster movement, $6000 on day 1; no bike sprite yet).
-3. Dog walking mission at the vet (door already there).
+3. Done (played, "ok, some things to improve"): dog walking (`dogs.rs`, runaway dog sits still in a hideout, $8000 on day 1, drawn with rectangles) and debug keys F1 open town, F2 money, F3 energy (he was tired of replaying to test).
 4. Buy the house with US$100 and show the ending (the intro already promises it). Re-tune ending days.
 5. Crisis events; kiosk sells yerba (3 sips per packet, about US$1).
 6. Tune encounter balance; juice (animated bars, shake, transition). Interiors, more neighbors.

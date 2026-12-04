@@ -30,9 +30,22 @@ pub fn hint(hint: Hint) -> String {
         Hint::DeliverPizza { target, steps_left } => {
             return format!("Pizza a {}: {steps_left} pasos", sign(target));
         }
+        Hint::VisitVet => "Nuevo: VETERINARIA, al este",
+        Hint::PickUpDog { owner } => return format!("Buscá un perro: {}", sign(owner)),
+        Hint::CatchDog { at } => hideout(at),
+        Hint::ReturnDogs => "Volvé a la VETERINARIA",
         Hint::Sleep => "Sin energía: andá a TU CASA",
     };
     fixed.to_owned()
+}
+
+/// Where to look for the runaway dog, matching `dogs::HIDEOUTS`.
+fn hideout(at: (usize, usize)) -> &'static str {
+    match at.0 {
+        0..=14 => "Perro suelto: plaza oeste",
+        15..=28 => "Perro suelto: por los DEPTOS",
+        _ => "Perro suelto: plaza este",
+    }
 }
 
 /// The name written over each door.
@@ -64,7 +77,18 @@ pub const PIZZA_ORDER: &str = "\"¡Volá en la bici!\nQue no llegue fría.\"";
 pub const PIZZA_HURRY: &str = "\"¿Todavía acá?\nSe enfría.\"";
 pub const PIZZA_TIRED: &str = "\"Así de cansado no te\ndoy la bici.\"";
 pub const PIZZA_COLD: &str = "La pizza llegó a\ntemperatura ambiente.\nNo te la pagan.";
-pub const VET: &str = "Veterinaria. Pronto\nvan a buscar paseador.";
+pub const VET_OFFER: &str = "\"Buscá tres perros:\nchalet, deptos y banco.\"";
+pub const VET_WAITING: &str = "\"Me faltan perros.\nLos quiero a los tres.\"";
+pub const VET_TIRED: &str = "\"Con ese cansancio te\npasean ellos a vos.\"";
+pub const VET_NO_PIZZA: &str = "\"¿Con una pizza encima?\nNi loco.\"";
+pub const PIZZA_NO_DOGS: &str = "\"Con perros no.\nSe comen la muzza.\"";
+pub const DOG_PICKED: &str = "¡Un perro a la correa!";
+pub const DOG_ESCAPED: &str = "¡Uy! Con tanto tirón\nse te escapó uno.";
+pub const DOG_CAUGHT: &str = "¡Lo agarraste!\nTe mira como si nada.";
+/// Shown when the vet pays.
+pub fn vet_pays(pesos: u64) -> String {
+    format!("\"Llegaron enteros.\"\nTomá ${pesos}.")
+}
 pub const CHALET: &str = "Ladra un perro.\nNo atiende nadie.";
 /// Shown when a customer pays for a pizza.
 pub fn customer_pays(pesos: u64) -> String {

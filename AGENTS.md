@@ -37,6 +37,7 @@ Nicolas is learning. The goal is that he understands and can explain every part 
 
 ## Code guidelines
 
+- Every new stage or locked feature must be reachable with a debug shortcut (`cfg(debug_assertions)`), so testing it does not require replaying the game.
 - Prefer clear, idiomatic Rust over clever Rust. This code must be explainable in an interview.
 - Model game concepts with types: `enum` for states, item kinds, stages, actions; `struct` for entities; `match` for logic.
 - Keep game logic (rules, combat, economy) separate from rendering and input, so logic can be unit-tested without a window.

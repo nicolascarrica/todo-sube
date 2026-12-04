@@ -1,5 +1,6 @@
 mod camera;
 mod delivery;
+mod dogs;
 // Temporary allow: yerba, the house and the endings are not connected yet.
 #[allow(dead_code)]
 mod economy;
@@ -87,6 +88,20 @@ async fn main() {
             game.confirm((rand::gen_range(0, 100), rand::gen_range(0, 100)));
         }
 
+        // Shortcuts to test later parts of the game. Not in release builds.
+        #[cfg(debug_assertions)]
+        {
+            if is_key_pressed(KeyCode::F1) {
+                game.cheat_open_town();
+            }
+            if is_key_pressed(KeyCode::F2) {
+                game.cheat_money();
+            }
+            if is_key_pressed(KeyCode::F3) {
+                game.cheat_energy();
+            }
+        }
+
         // 1. Draw the world onto the canvas, in game pixels, following the player.
         let position = game.visual_position();
         set_camera(&render::world_camera(&canvas, position));
@@ -99,6 +114,9 @@ async fn main() {
             game.walk_frame(),
             get_time(),
         );
+        if let Some(at) = game.dogs.and_then(|walk| walk.loose) {
+            render::draw_dog(at);
+        }
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
@@ -112,6 +130,7 @@ async fn main() {
                     Job::Errand => text::neighbor_pays(pesos),
                     Job::Flyers => text::kiosk_pays(pesos),
                     Job::Delivery => text::customer_pays(pesos),
+                    Job::Dogs => text::vet_pays(pesos),
                 };
                 render::draw_dialog(&message);
             }

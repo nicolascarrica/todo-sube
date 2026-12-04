@@ -1,0 +1,110 @@
+use crate::tile::Place;
+
+/// The doors where the dogs wait to be picked up.
+pub const OWNERS: [Place; 3] = [Place::Chalet, Place::Building, Place::Bank];
+
+/// Where a runaway dog can end up sitting, as (column, row). Each walk uses the next one.
+pub const HIDEOUTS: [(usize, usize); 3] = [(4, 14), (41, 14), (22, 10)];
+
+/// One walk: pick up every dog, and fetch the one that runs away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DogWalk {
+    /// Whether the dog of each owner has been picked up.
+    picked: [bool; 3],
+    /// Where the runaway dog is sitting, while it is loose.
+    pub loose: Option<(usize, usize)>,
+    /// How many walks came before this one.
+    number: usize,
+}
+
+impl DogWalk {
+    pub fn new(number: usize) -> Self {
+        DogWalk {
+            picked: [false; 3],
+            loose: None,
+            number,
+        }
+    }
+
+    /// Picks up the dog living at `place`, if there is one waiting.
+    /// With the second dog on the leash, one of them runs away.
+    pub fn pick_up(&mut self, place: Place) -> bool {
+        let Some(index) = OWNERS.iter().position(|owner| *owner == place) else {
+            return false;
+        };
+        if self.picked[index] {
+            return false;
+        }
+        self.picked[index] = true;
+        if self.picked.iter().filter(|picked| **picked).count() == 2 {
+            self.loose = Some(HIDEOUTS[self.number % HIDEOUTS.len()]);
+        }
+        true
+    }
+
+    /// Grabs the runaway dog if it is sitting at `position`.
+    pub fn catch(&mut self, position: (usize, usize)) -> bool {
+        if self.loose != Some(position) {
+            return false;
+        }
+        self.loose = None;
+        true
+    }
+
+    /// The next door to visit, if any dog is still waiting.
+    pub fn next_owner(&self) -> Option<Place> {
+        OWNERS
+            .iter()
+            .zip(self.picked)
+            .find(|(_, picked)| !picked)
+            .map(|(owner, _)| *owner)
+    }
+
+    /// Every dog is on the leash.
+    pub fn is_complete(&self) -> bool {
+        self.next_owner().is_none() && self.loose.is_none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::town;
+
+    #[test]
+    fn the_second_dog_makes_one_run_away() {
+        let mut walk = DogWalk::new(0);
+        assert!(walk.pick_up(OWNERS[0]));
+        assert_eq!(walk.loose, None);
+        assert!(walk.pick_up(OWNERS[1]));
+        assert_eq!(walk.loose, Some(HIDEOUTS[0]));
+    }
+
+    #[test]
+    fn the_walk_needs_the_runaway_back() {
+        let mut walk = DogWalk::new(1);
+        for owner in OWNERS {
+            walk.pick_up(owner);
+        }
+        assert!(!walk.is_complete());
+        assert!(!walk.catch((0, 0)));
+        assert!(walk.catch(HIDEOUTS[1]));
+        assert!(walk.is_complete());
+    }
+
+    #[test]
+    fn each_dog_is_picked_up_once() {
+        let mut walk = DogWalk::new(0);
+        assert!(walk.pick_up(OWNERS[0]));
+        assert!(!walk.pick_up(OWNERS[0]));
+        assert!(!walk.pick_up(Place::Kiosk));
+    }
+
+    #[test]
+    fn dogs_only_hide_where_the_player_can_step() {
+        let map = town();
+        for (column, row) in HIDEOUTS {
+            assert!(map[row][column].is_walkable(), "({column}, {row})");
+        }
+    }
+}
