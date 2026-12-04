@@ -291,8 +291,8 @@ impl TileSheet {
 }
 
 /// Shows the day, money and energy, in the top-left corner.
-pub fn draw_status(day: u32, pesos: u64, energy: u32) {
-    let status = text::status(day, pesos, energy);
+pub fn draw_status(day: u32, pesos: u64, dollars: u64, energy: u32) {
+    let status = text::status(day, pesos, dollars, energy);
     let width = measure_text(&status, None, 16, 1.0).width.ceil() + 8.0;
     draw_rectangle(2.0, 2.0, width, 14.0, DIALOG_BORDER);
     draw_rectangle(3.0, 3.0, width - 2.0, 12.0, DIALOG_FILL);

@@ -17,6 +17,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Step into the door of "Ventanilla 3" and face the clerk in a turn-based encounter.
 - Win by getting the paperwork done before you run out of patience, then go back and get paid.
 - Hand out flyers for the kiosk: safer than paperwork, but it pays less.
+- Turn your pesos into dollars at the bank before inflation eats them.
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
 
 | Action | Effect |
@@ -65,7 +66,7 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 
 ## Planned
 
-- Dollars at the bank and things to buy.
+- Buying the house, with different endings, and things to buy.
 - More encounters and everyday objects, each with a benefit and a drawback.
 - Interiors and more neighborhoods.
 - A web build (WebAssembly).

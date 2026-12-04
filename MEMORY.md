@@ -56,7 +56,7 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 ## Current status
 
 - Rust stable 1.100.1; `macroquad` 0.4.16. Repo on GitHub (Nicolas pushes). `README.md` (English) with screenshots in `docs/`; keep it in sync.
-- Logic (no macroquad, unit tested): `tile.rs` (`Tile` with `Facade`, `Place`, `Prop`), `map.rs` (30×20 town drawn as text, legend there; `test_map` for tests), `player.rs`, `game.rs` (states, step movement, neighbor at (19,5), start (5,5)), `camera.rs`, `encounter.rs`, `errand.rs`, `wallet.rs` (`spend` unused so far). `text.rs` holds player-facing strings.
+- Logic (no macroquad, unit tested): `economy.rs`, `flyers.rs`, `tile.rs` (`Tile` with `Facade`, `Place`, `Prop`), `map.rs` (30×20 town drawn as text, legend there; `test_map` for tests), `player.rs`, `game.rs` (states, step movement, neighbor at (19,5), start (5,5)), `camera.rs`, `encounter.rs`, `errand.rs`, `wallet.rs`. `text.rs` holds player-facing strings.
 - Drawing: `render.rs` (240×160 canvas, Kenney sheet 27 columns, world camera + fixed screen camera, row-by-row depth, autotiled buildings/lawns/water).
 - Encounter: paperwork clerk, Patience 20 vs Paperwork 24; Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+4), Termo (+10, +6, +2, then cold; resets each fight). Balance not yet tuned with player feedback.
 - Errand: neighbor hires you, win at the window, get paid (follows inflation), renews after sleeping.
@@ -65,15 +65,16 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 ## Next steps
 
-1. Inflation. Done: `economy.rs` (rules + simulation tests; `Wallet` now `u64`; temporary `allow(dead_code)` on the module). Committed: sleeping at home passes the day, the neighbor's errand renews, pay uses `errand_pay`, day shown on screen. Flyers and daily energy done (`flyers.rs`), played and approved. Then: bank sells dollars, kiosk sells yerba (3 sips per packet, about US$1), dollars on screen, endings text, then crisis events (rules change on waking up). Re-tune the ending days now that there are two jobs.
-1a. Nicolas wants more mission types from everyday Argentine life, not only the neighbor.
-2. Tune encounter balance; juice (animated bars, shake, transition).
-3. Interiors, more neighbors.
+1. Bank sells dollars (all whole dollars at once, free of energy), dollars on screen: done.
+2. Buy the house with US$100 and show the ending text. Re-tune ending days now that there are two jobs.
+3. Crisis events: rules change on waking up.
+4. Kiosk sells yerba (3 sips per packet, about US$1).
+5. More mission types from everyday Argentine life.
+6. Tune encounter balance; juice (animated bars, shake, transition). Interiors, more neighbors.
 
 ## Open questions
 
 - Check that "Todo Sube" isn't already used by another game (itch.io / Google).
-- Exact win condition for the house route (how much money, by when?).
 - How does the player get new objects (find, buy, win from encounters)?
 - How do stages advance (time, story events, money)?
 

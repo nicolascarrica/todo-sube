@@ -21,10 +21,16 @@ pub const SIGN_BUILDING: &str = "DEPTOS";
 pub const HOME: &str = "Tu casa. Alquilada.\nTe tirás a dormir...";
 pub const NEW_DAY: &str = "¡Buen día!\nTodo amaneció más caro.";
 /// The line at the top of the screen.
-pub fn status(day: u32, pesos: u64, energy: u32) -> String {
-    format!("Día {day}  ${pesos}  Energía {energy}")
+pub fn status(day: u32, pesos: u64, dollars: u64, energy: u32) -> String {
+    format!("Día {day}  ${pesos}  US${dollars}  Energía {energy}")
 }
-pub const BANK: &str = "Hay 40 personas en\nla fila. Mejor no.";
+pub const BANK_TOO_POOR: &str = "Banco. No te alcanza\nni para un dólar.";
+pub const BANK_BOUGHT: &str = "Dólares al colchón.\nDe ahí no se mueven.";
+/// The bank's question, with a mark on the highlighted answer.
+pub fn bank_offer(rate: u64, dollars: u64, buy: bool) -> String {
+    let (no, yes) = if buy { (" ", ">") } else { (">", " ") };
+    format!("Dólar ${rate}. ¿Comprás {dollars}?\n{no} No\n{yes} Sí")
+}
 
 // Flyers
 pub const FLYERS_OFFER: &str = "Kiosco. Repartime volantes:\nen el banco y los deptos.";

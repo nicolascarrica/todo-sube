@@ -1,4 +1,4 @@
-use crate::economy::{errand_pay, flyers_pay};
+use crate::economy::{buy_dollars, errand_pay, flyers_pay};
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
 use crate::flyers::Flyers;
@@ -32,6 +32,8 @@ pub enum State {
     Reading { message: &'static str, then: Then },
     /// A dialog announcing money just received.
     Payment { job: Job, pesos: u64 },
+    /// The bank asks whether to turn pesos into dollars. `buy` is the highlighted answer.
+    Exchanging { buy: bool },
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -70,6 +72,8 @@ pub struct Game {
     pub day: u32,
     errands_completed: u32,
     pub wallet: Wallet,
+    /// US dollars saved. Inflation does not touch them.
+    pub dollars: u64,
 }
 
 impl Game {
@@ -86,6 +90,7 @@ impl Game {
             day: 1,
             errands_completed: 0,
             wallet: Wallet::new(),
+            dollars: 0,
         }
     }
 
@@ -93,7 +98,10 @@ impl Game {
     pub fn walk(&mut self, direction: Direction) {
         match self.state {
             State::Walking => {}
-            State::Reading { .. } | State::Payment { .. } | State::Fighting(_) => return,
+            State::Reading { .. }
+            | State::Payment { .. }
+            | State::Exchanging { .. }
+            | State::Fighting(_) => return,
         }
         if self.step.is_some() {
             return;
@@ -137,7 +145,7 @@ impl Game {
             Place::Home => (text::HOME, Then::Sleep),
             Place::Kiosk => return self.visit_kiosk(),
             Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
-            Place::Bank => (text::BANK, Then::Walk),
+            Place::Bank => return self.visit_bank(),
             Place::Building if self.flyers.deliver(place) => (text::FLYER_AT_BUILDING, Then::Walk),
             Place::Building => (text::BUILDING, Then::Walk),
             Place::PaperworkWindow => match self.errand {
@@ -148,6 +156,24 @@ impl Game {
             },
         };
         self.state = State::Reading { message, then };
+    }
+
+    /// Offers dollars, if the player can afford at least one.
+    fn visit_bank(&mut self) {
+        match buy_dollars(self.wallet.balance(), self.day) {
+            (0, _) => self.read(text::BANK_TOO_POOR),
+            // "No" starts highlighted, so mashing confirm never buys by accident.
+            _ => self.state = State::Exchanging { buy: false },
+        }
+    }
+
+    /// Turns as many pesos as possible into whole dollars.
+    fn exchange(&mut self) {
+        let (dollars, cost) = buy_dollars(self.wallet.balance(), self.day);
+        if self.wallet.spend(cost) {
+            self.dollars += dollars;
+            self.read(text::BANK_BOUGHT);
+        }
     }
 
     /// Collects the pay for delivered flyers, or hands out a new stack.
@@ -244,6 +270,7 @@ impl Game {
     pub fn navigate(&mut self, direction: Direction) {
         match &mut self.state {
             State::Walking | State::Reading { .. } | State::Payment { .. } => {}
+            State::Exchanging { buy } => *buy = !*buy, // Two answers: any arrow switches.
             State::Fighting(fight) => match (fight.phase, direction) {
                 (Phase::Choosing, Direction::Up) => fight.cursor_up(),
                 (Phase::Choosing, Direction::Down) => fight.cursor_down(),
@@ -273,6 +300,8 @@ impl Game {
                 Then::Sleep => self.sleep(),
             },
             State::Payment { .. } => self.state = State::Walking,
+            State::Exchanging { buy: true } => self.exchange(),
+            State::Exchanging { buy: false } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
                 Phase::Choosing => fight.act(Action::ALL[fight.cursor], rolls.0, rolls.1),
                 Phase::Report { .. } => match fight.result() {
@@ -419,6 +448,35 @@ mod tests {
         game.energy = 0;
         sleep_one_night(&mut game);
         assert_eq!(game.energy, DAILY_ENERGY);
+    }
+
+    #[test]
+    fn the_bank_sells_whole_dollars() {
+        let mut game = game_next_to_neighbor();
+        game.wallet.earn(2500);
+        game.arrive_at(Place::Bank);
+        game.navigate(Direction::Down); // Highlight "yes".
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.dollars, 2);
+        assert_eq!(game.wallet.balance(), 500);
+    }
+
+    #[test]
+    fn confirming_right_away_buys_nothing() {
+        let mut game = game_next_to_neighbor();
+        game.wallet.earn(2500);
+        game.arrive_at(Place::Bank);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.dollars, 0);
+        assert_eq!(game.wallet.balance(), 2500);
+        assert_eq!(game.state, State::Walking);
+    }
+
+    #[test]
+    fn the_bank_makes_no_offer_without_enough_pesos() {
+        let mut game = game_next_to_neighbor();
+        game.arrive_at(Place::Bank);
+        assert!(matches!(game.state, State::Reading { .. }));
     }
 
     #[test]

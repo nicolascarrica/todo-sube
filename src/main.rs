@@ -1,5 +1,5 @@
 mod camera;
-// Temporary allow: the economy is not connected to the game yet.
+// Temporary allow: yerba, the house and the endings are not connected yet.
 #[allow(dead_code)]
 mod economy;
 mod encounter;
@@ -99,7 +99,7 @@ async fn main() {
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
-        render::draw_status(game.day, game.wallet.balance(), game.energy);
+        render::draw_status(game.day, game.wallet.balance(), game.dollars, game.energy);
         match game.state {
             State::Walking => {}
             State::Reading { message, .. } => render::draw_dialog(message),
@@ -109,6 +109,11 @@ async fn main() {
                     Job::Flyers => text::kiosk_pays(pesos),
                 };
                 render::draw_dialog(&message);
+            }
+            State::Exchanging { buy } => {
+                let rate = economy::dollar_rate(game.day);
+                let (dollars, _) = economy::buy_dollars(game.wallet.balance(), game.day);
+                render::draw_dialog(&text::bank_offer(rate, dollars, buy));
             }
             State::Fighting(fight) => sheet.draw_encounter(&fight),
         }
