@@ -2,10 +2,13 @@
 //! Line breaks are manual: keep lines under about 28 characters so they fit on screen.
 
 // Neighbor
-pub const NEIGHBOR_OFFER: &str = "¿Me hacés un trámite en\nla Ventanilla 3?\nTe pago $5000.";
+pub const NEIGHBOR_OFFER: &str = "¿Me hacés un trámite en\nla Ventanilla 3?\nTe pago bien.";
 pub const NEIGHBOR_WAITING: &str = "¿Y? ¿Ya lo sellaron?";
-pub const NEIGHBOR_PAYS: &str = "¡Un genio!\nAcá tenés tus $5000.";
-pub const NEIGHBOR_THANKS: &str = "Gracias, corazón.\nCon $5000 hacías más ayer.";
+/// Shown when the neighbor pays.
+pub fn neighbor_pays(pesos: u64) -> String {
+    format!("¡Un genio!\nAcá tenés ${pesos}.")
+}
+pub const NEIGHBOR_THANKS: &str = "Hoy no tengo más nada.\nPasá mañana, corazón.";
 
 // Signs over the doors
 pub const SIGN_HOME: &str = "TU CASA";
@@ -14,7 +17,12 @@ pub const SIGN_WINDOW: &str = "TRÁMITES";
 pub const SIGN_BANK: &str = "BANCO";
 
 // Other places
-pub const HOME: &str = "Tu casa. Alquilada,\nobviamente.";
+pub const HOME: &str = "Tu casa. Alquilada.\nTe tirás a dormir...";
+pub const NEW_DAY: &str = "¡Buen día!\nTodo amaneció más caro.";
+/// The day counter at the top of the screen.
+pub fn day_and_money(day: u32, pesos: u64) -> String {
+    format!("Día {day}  ${pesos}")
+}
 pub const KIOSK: &str = "\"La yerba no entró.\nVolvé la semana que viene.\"";
 pub const BANK: &str = "Hay 40 personas en\nla fila. Mejor no.";
 

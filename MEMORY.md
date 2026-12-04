@@ -63,7 +63,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 ## Next steps
 
-1. Inflation. Done: `economy.rs` (rules + simulation tests; `Wallet` now `u64`; temporary `allow(dead_code)` on the module). Pending: sleep at home to pass the day, bank sells dollars, kiosk sells yerba (3 sips per packet, about US$1), errand repeats daily, show day and dollars, endings text.
+1. Inflation. Done: `economy.rs` (rules + simulation tests; `Wallet` now `u64`; temporary `allow(dead_code)` on the module). Connected (not committed): sleeping at home passes the day, the neighbor's errand renews, pay uses `errand_pay`, day shown on screen. Pending: bank sells dollars, kiosk sells yerba (3 sips per packet, about US$1), dollars on screen, endings text.
+1a. Nicolas wants more mission types from everyday Argentine life, not only the neighbor.
 2. Tune encounter balance; juice (animated bars, shake, transition).
 3. Interiors, more neighbors, a door for the unnamed south-east house.
 

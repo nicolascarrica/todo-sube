@@ -290,11 +290,13 @@ impl TileSheet {
     }
 }
 
-/// Shows how much money the player has, in the top-left corner.
-pub fn draw_money(pesos: u64) {
-    draw_rectangle(2.0, 2.0, 56.0, 14.0, DIALOG_BORDER);
-    draw_rectangle(3.0, 3.0, 54.0, 12.0, DIALOG_FILL);
-    draw_text(format!("${pesos}"), 6.0, 13.0, 16.0, DIALOG_BORDER);
+/// Shows the day and the player's money, in the top-left corner.
+pub fn draw_status(day: u32, pesos: u64) {
+    let status = text::day_and_money(day, pesos);
+    let width = measure_text(&status, None, 16, 1.0).width.ceil() + 8.0;
+    draw_rectangle(2.0, 2.0, width, 14.0, DIALOG_BORDER);
+    draw_rectangle(3.0, 3.0, width - 2.0, 12.0, DIALOG_FILL);
+    draw_text(&status, 6.0, 13.0, 16.0, DIALOG_BORDER);
 }
 
 /// A titled meter, such as the player's patience.

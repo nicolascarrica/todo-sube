@@ -1,3 +1,4 @@
+use crate::economy::errand_pay;
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
 use crate::map::Map;
@@ -11,6 +12,7 @@ use crate::wallet::Wallet;
 pub enum Then {
     Walk,
     Fight,
+    Sleep,
 }
 
 /// What the game is doing right now. Each state accepts different input.
@@ -20,6 +22,8 @@ pub enum State {
     Walking,
     /// A dialog box is open; the player cannot move until it is closed.
     Reading { message: &'static str, then: Then },
+    /// A dialog announcing money just received.
+    Payment { pesos: u64 },
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -31,8 +35,6 @@ const STEP_SECONDS: f32 = 0.22;
 pub const NEIGHBOR: (usize, usize) = (19, 5);
 /// Where the player starts: just outside home.
 pub const START: (usize, usize) = (5, 5);
-/// What the neighbor pays for the errand, in pesos.
-const ERRAND_PAY: u64 = 5000;
 
 /// A step in progress. `Player` already holds the destination tile.
 #[derive(Debug, Clone, Copy)]
@@ -50,6 +52,9 @@ pub struct Game {
     step: Option<Step>,
     steps_taken: u32,
     pub errand: Errand,
+    /// Starts at 1 and advances only by sleeping.
+    pub day: u32,
+    errands_completed: u32,
     pub wallet: Wallet,
 }
 
@@ -62,6 +67,8 @@ impl Game {
             step: None,
             steps_taken: 0,
             errand: Errand::NotOffered,
+            day: 1,
+            errands_completed: 0,
             wallet: Wallet::new(),
         }
     }
@@ -70,7 +77,7 @@ impl Game {
     pub fn walk(&mut self, direction: Direction) {
         match self.state {
             State::Walking => {}
-            State::Reading { .. } | State::Fighting(_) => return,
+            State::Reading { .. } | State::Payment { .. } | State::Fighting(_) => return,
         }
         if self.step.is_some() {
             return;
@@ -111,7 +118,7 @@ impl Game {
 
     fn arrive_at(&mut self, place: Place) {
         let (message, then) = match place {
-            Place::Home => (text::HOME, Then::Walk),
+            Place::Home => (text::HOME, Then::Sleep),
             Place::Kiosk => (text::KIOSK, Then::Walk),
             Place::Bank => (text::BANK, Then::Walk),
             Place::PaperworkWindow => match self.errand {
@@ -132,12 +139,34 @@ impl Game {
             }
             Errand::Accepted => text::NEIGHBOR_WAITING,
             Errand::Stamped => {
-                self.wallet.earn(ERRAND_PAY);
-                self.errand = Errand::Paid;
-                text::NEIGHBOR_PAYS
+                self.get_paid();
+                return;
             }
             Errand::Paid => text::NEIGHBOR_THANKS,
         };
+        self.read(message);
+    }
+
+    fn get_paid(&mut self) {
+        let pesos = errand_pay(self.day, self.errands_completed);
+        self.wallet.earn(pesos);
+        self.errands_completed += 1;
+        self.errand = Errand::Paid;
+        self.state = State::Payment { pesos };
+    }
+
+    /// A new day. A finished errand makes room for another one.
+    fn sleep(&mut self) {
+        self.day += 1;
+        self.errand = match self.errand {
+            Errand::Paid => Errand::NotOffered,
+            unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Stamped) => unfinished,
+        };
+        self.read(text::NEW_DAY);
+    }
+
+    /// Opens a dialog that goes back to walking.
+    fn read(&mut self, message: &'static str) {
         self.state = State::Reading {
             message,
             then: Then::Walk,
@@ -170,7 +199,7 @@ impl Game {
     /// Moves the menu cursor during an encounter.
     pub fn navigate(&mut self, direction: Direction) {
         match &mut self.state {
-            State::Walking | State::Reading { .. } => {}
+            State::Walking | State::Reading { .. } | State::Payment { .. } => {}
             State::Fighting(fight) => match (fight.phase, direction) {
                 (Phase::Choosing, Direction::Up) => fight.cursor_up(),
                 (Phase::Choosing, Direction::Down) => fight.cursor_down(),
@@ -190,12 +219,12 @@ impl Game {
                     self.talk_to_neighbor();
                 }
             }
-            State::Reading { then, .. } => {
-                self.state = match then {
-                    Then::Walk => State::Walking,
-                    Then::Fight => State::Fighting(Encounter::new()),
-                };
-            }
+            State::Reading { then, .. } => match then {
+                Then::Walk => self.state = State::Walking,
+                Then::Fight => self.state = State::Fighting(Encounter::new()),
+                Then::Sleep => self.sleep(),
+            },
+            State::Payment { .. } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
                 Phase::Choosing => fight.act(Action::ALL[fight.cursor], rolls.0, rolls.1),
                 Phase::Report { .. } => match fight.result() {
@@ -214,10 +243,7 @@ impl Game {
             }
             Outcome::Lost => text::LOST,
         };
-        self.state = State::Reading {
-            message,
-            then: Then::Walk,
-        };
+        self.read(message);
     }
 }
 
@@ -263,7 +289,47 @@ mod tests {
             game.confirm(NO_ROLLS); // Talk, close, talk, close.
         }
         assert_eq!(game.errand, Errand::Paid);
-        assert_eq!(game.wallet.balance(), ERRAND_PAY);
+        assert_eq!(game.wallet.balance(), errand_pay(1, 0));
+    }
+
+    /// Walks into home from below and closes both dialogs.
+    fn sleep_one_night(game: &mut Game) {
+        game.arrive_at(Place::Home);
+        game.confirm(NO_ROLLS); // Go to sleep.
+        game.confirm(NO_ROLLS); // Wake up.
+    }
+
+    #[test]
+    fn sleeping_passes_the_day_and_renews_a_paid_errand() {
+        let mut game = game_next_to_neighbor();
+        game.errand = Errand::Paid;
+        sleep_one_night(&mut game);
+        assert_eq!(game.day, 2);
+        assert_eq!(game.errand, Errand::NotOffered);
+        assert_eq!(game.state, State::Walking);
+    }
+
+    #[test]
+    fn sleeping_keeps_an_unfinished_errand() {
+        let mut game = game_next_to_neighbor();
+        game.errand = Errand::Stamped;
+        sleep_one_night(&mut game);
+        assert_eq!(game.errand, Errand::Stamped);
+    }
+
+    #[test]
+    fn pay_depends_on_the_day_and_on_the_errands_done() {
+        let mut game = game_next_to_neighbor();
+        game.day = 3;
+        game.errands_completed = 2;
+        game.errand = Errand::Stamped;
+        game.confirm(NO_ROLLS);
+        assert_eq!(
+            game.state,
+            State::Payment {
+                pesos: errand_pay(3, 2)
+            }
+        );
     }
 
     #[test]

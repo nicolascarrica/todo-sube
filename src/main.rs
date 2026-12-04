@@ -98,10 +98,11 @@ async fn main() {
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
-        render::draw_money(game.wallet.balance());
+        render::draw_status(game.day, game.wallet.balance());
         match game.state {
             State::Walking => {}
             State::Reading { message, .. } => render::draw_dialog(message),
+            State::Payment { pesos } => render::draw_dialog(&text::neighbor_pays(pesos)),
             State::Fighting(fight) => sheet.draw_encounter(&fight),
         }
 
