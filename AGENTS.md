@@ -15,7 +15,6 @@ A Game Boy Advance–style top-down RPG (inspired by the Pokémon games of that 
 Nicolas is learning. The goal is that he understands and can explain every part of the code in a job interview.
 
 - **One thing at a time, in plain words.** One question or one task per message; avoid big tables and several new ideas at once.
-
 - **Guided discovery first.** Before writing a full solution, explain the approach, ask him what he thinks, and let him try. Give hints before answers. If he asks you to write it or says he is lost, write it and then explain one key idea.
 - **Small steps.** One feature or concept per step. Get it compiling and running before moving on.
 - **Explain Rust in terms of Java** when useful (he knows Java and OOP well): traits vs interfaces, enums with data vs class hierarchies, ownership vs garbage collection, `Result` vs exceptions.
