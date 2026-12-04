@@ -7,6 +7,8 @@ const DAILY_INFLATION: f64 = 0.08;
 const FIRST_DOLLAR_RATE: f64 = 1000.0;
 /// What an errand pays on day 1, in pesos, for someone nobody knows yet.
 const FIRST_ERRAND_PAY: f64 = 5000.0;
+/// What handing out flyers pays on day 1, in pesos.
+const FIRST_FLYERS_PAY: f64 = 2000.0;
 /// What a packet of yerba costs on day 1, in pesos.
 const FIRST_YERBA_PRICE: f64 = 1000.0;
 /// Extra pay for each errand already completed (0.1 is 10% of the starting pay).
@@ -45,6 +47,11 @@ pub fn yerba_price(day: u32) -> u64 {
 pub fn errand_pay(day: u32, completed: u32) -> u64 {
     let fame = 1.0 + FAME_BONUS * f64::from(completed.min(MAX_FAME));
     (FIRST_ERRAND_PAY * price_index(day) * fame).round() as u64
+}
+
+/// Flyers only follow inflation: nobody gets famous handing them out.
+pub fn flyers_pay(day: u32) -> u64 {
+    (FIRST_FLYERS_PAY * price_index(day)).round() as u64
 }
 
 /// How many whole dollars `pesos` can buy, and what they cost in pesos.
@@ -116,6 +123,12 @@ mod tests {
             let dollars = errand_pay(day, 0) as f64 / dollar_rate(day) as f64;
             assert!((dollars - 5.0).abs() < 0.01, "day {day}: {dollars}");
         }
+    }
+
+    #[test]
+    fn flyers_pay_less_than_an_errand_and_follow_inflation() {
+        assert!(flyers_pay(1) < errand_pay(1, 0));
+        assert!(flyers_pay(2) > flyers_pay(1));
     }
 
     #[test]

@@ -16,6 +16,8 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Talk to a neighbor who hires you to do her paperwork.
 - Step into the door of "Ventanilla 3" and face the clerk in a turn-based encounter.
 - Win by getting the paperwork done before you run out of patience, then go back and get paid.
+- Hand out flyers for the kiosk: safer than paperwork, but it pays less.
+- You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
 
 | Action | Effect |
 |---|---|
@@ -55,14 +57,15 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 | `src/player.rs` | Position, facing and collisions |
 | `src/game.rs` | Game states and step-by-step movement |
 | `src/encounter.rs` | Turn-based encounter rules; random rolls are passed in |
-| `src/errand.rs`, `src/wallet.rs` | The paid errand and the player's money |
+| `src/errand.rs`, `src/flyers.rs` | The two paid jobs |
+| `src/economy.rs`, `src/wallet.rs` | Inflation rules and the player's money |
 | `src/text.rs` | Player-facing strings |
 | `src/render.rs` | All drawing, including automatic building and lawn edges |
 | `src/main.rs` | Input and game loop |
 
 ## Planned
 
-- Inflation and things to buy.
+- Dollars at the bank and things to buy.
 - More encounters and everyday objects, each with a benefit and a drawback.
 - Interiors and more neighborhoods.
 - A web build (WebAssembly).

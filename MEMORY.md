@@ -42,6 +42,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 - **2026-12-03** — Economy (replaces "prices outrun pay"): the house costs a fixed US$100; pay and prices follow 8% daily inflation in pesos; dollars (bought at the bank) keep value; each completed errand raises pay by 10% up to triple; days pass only when sleeping at home. No game over: ending depends on the day (≤15 great, ≤25 damp house, later for the grandchildren). Currency controls come later as stage 2.
 
+- **2026-12-04** — Direction (Nicolas): the experience of struggling in Argentina where everything conspires against you, in this simple game (original content only). Each day has energy for 2 activities; sleeping restores it. Second job: flyers for the kiosk (bank + apartment building, no fight, pays $2000 on day 1). Each paperwork try or flyer stack costs 1 energy. Explain things to him one at a time, in plain words (he felt lost with a long table plus questions).
+
 ## Tech
 
 - Rust stable + `macroquad`. Desktop (Windows) for dev, WebAssembly for release.
@@ -57,16 +59,16 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 - Logic (no macroquad, unit tested): `tile.rs` (`Tile` with `Facade`, `Place`, `Prop`), `map.rs` (30×20 town drawn as text, legend there; `test_map` for tests), `player.rs`, `game.rs` (states, step movement, neighbor at (19,5), start (5,5)), `camera.rs`, `encounter.rs`, `errand.rs`, `wallet.rs` (`spend` unused so far). `text.rs` holds player-facing strings.
 - Drawing: `render.rs` (240×160 canvas, Kenney sheet 27 columns, world camera + fixed screen camera, row-by-row depth, autotiled buildings/lawns/water).
 - Encounter: paperwork clerk, Patience 20 vs Paperwork 24; Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+4), Termo (+10, +6, +2, then cold; resets each fight). Balance not yet tuned with player feedback.
-- Errand: neighbor hires you, win at the window, get paid $5000 once.
+- Errand: neighbor hires you, win at the window, get paid (follows inflation), renews after sleeping.
 - Protagonist choice (boy / girl / selectable) undecided.
 - Nicolas usually asks the agent to write the code and explain it. Interview practice pending: why randomness is passed into `act`, why logic is testable (no macroquad dependency), why `Action::ALL` is not checked by the compiler.
 
 ## Next steps
 
-1. Inflation. Done: `economy.rs` (rules + simulation tests; `Wallet` now `u64`; temporary `allow(dead_code)` on the module). Connected (not committed): sleeping at home passes the day, the neighbor's errand renews, pay uses `errand_pay`, day shown on screen. Pending: bank sells dollars, kiosk sells yerba (3 sips per packet, about US$1), dollars on screen, endings text.
+1. Inflation. Done: `economy.rs` (rules + simulation tests; `Wallet` now `u64`; temporary `allow(dead_code)` on the module). Committed: sleeping at home passes the day, the neighbor's errand renews, pay uses `errand_pay`, day shown on screen. Flyers and daily energy done (`flyers.rs`), played and approved. Then: bank sells dollars, kiosk sells yerba (3 sips per packet, about US$1), dollars on screen, endings text, then crisis events (rules change on waking up). Re-tune the ending days now that there are two jobs.
 1a. Nicolas wants more mission types from everyday Argentine life, not only the neighbor.
 2. Tune encounter balance; juice (animated bars, shake, transition).
-3. Interiors, more neighbors, a door for the unnamed south-east house.
+3. Interiors, more neighbors.
 
 ## Open questions
 

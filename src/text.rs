@@ -15,18 +15,31 @@ pub const SIGN_HOME: &str = "TU CASA";
 pub const SIGN_KIOSK: &str = "KIOSCO";
 pub const SIGN_WINDOW: &str = "TRÁMITES";
 pub const SIGN_BANK: &str = "BANCO";
+pub const SIGN_BUILDING: &str = "DEPTOS";
 
 // Other places
 pub const HOME: &str = "Tu casa. Alquilada.\nTe tirás a dormir...";
 pub const NEW_DAY: &str = "¡Buen día!\nTodo amaneció más caro.";
-/// The day counter at the top of the screen.
-pub fn day_and_money(day: u32, pesos: u64) -> String {
-    format!("Día {day}  ${pesos}")
+/// The line at the top of the screen.
+pub fn status(day: u32, pesos: u64, energy: u32) -> String {
+    format!("Día {day}  ${pesos}  Energía {energy}")
 }
-pub const KIOSK: &str = "\"La yerba no entró.\nVolvé la semana que viene.\"";
 pub const BANK: &str = "Hay 40 personas en\nla fila. Mejor no.";
 
+// Flyers
+pub const FLYERS_OFFER: &str = "Kiosco. Repartime volantes:\nen el banco y los deptos.";
+pub const FLYERS_WAITING: &str = "Kiosco. Te quedan volantes:\nbanco y deptos.";
+pub const FLYERS_TIRED: &str = "Kiosco. Con esa cara no\nrepartís nada. Dormí.";
+pub const FLYER_AT_BANK: &str = "Dejás un volante en la\nfila. Lo usan de abanico.";
+pub const FLYER_AT_BUILDING: &str = "Pasás un volante por abajo\nde la puerta.";
+/// Shown when the kiosk pays.
+pub fn kiosk_pays(pesos: u64) -> String {
+    format!("\"Bien ahí, pibe.\"\nTomá ${pesos}.")
+}
+pub const BUILDING: &str = "El portero eléctrico\nno anda. Como siempre.";
+
 // Door
+pub const DOOR_TIRED: &str = "Estás sin energía para\nhacer fila. Andá a dormir.";
 pub const DOOR_NOTHING: &str = "Ventanilla 3.\nSin trámite no hay turno.";
 pub const DOOR_GREETING: &str = "Ventanilla 3.\n¿Venís por el trámite?";
 pub const DOOR_DONE: &str = "Tu trámite ya está\nsellado. ¡Andá!";

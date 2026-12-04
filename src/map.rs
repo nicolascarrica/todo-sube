@@ -13,6 +13,7 @@ pub type Map = [[Tile; MAP_COLS]; MAP_ROWS];
 /// `g` grass      `w` water       `T` tree
 /// `#` orange wall               `%` red wall
 /// doors: `H` home  `K` kiosk  `V` paperwork window  `B` bank
+///        `E` apartment building
 /// `l` lamp  `b` bench  `t` bin  `s` bus stop  `c` yellow car  `r` red car
 const NEIGHBORHOOD: [&str; MAP_ROWS] = [
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -28,7 +29,7 @@ const NEIGHBORHOOD: [&str; MAP_ROWS] = [
     "T............................T",
     "T.Tggg.b.gggT..%%%%%..#####..T",
     "T..gggwwwggg...%%%%%..#####..T",
-    "T.TgggwwwgggTt.%%B%%..#####..T",
+    "T.TgggwwwgggTt.%%B%%..##E##..T",
     "T..gggwwwggg.........l.....t.T",
     "T.Tggg.b.gggT.......TT.....TTT",
     "T............................T",
@@ -73,6 +74,7 @@ fn tile_for(symbol: char) -> Tile {
         'K' => Tile::Door(Place::Kiosk),
         'V' => Tile::Door(Place::PaperworkWindow),
         'B' => Tile::Door(Place::Bank),
+        'E' => Tile::Door(Place::Building),
         'l' => Tile::Prop(Prop::Lamp),
         'b' => Tile::Prop(Prop::Bench),
         't' => Tile::Prop(Prop::Bin),

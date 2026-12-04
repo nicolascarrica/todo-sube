@@ -1,6 +1,7 @@
-use crate::economy::errand_pay;
+use crate::economy::{errand_pay, flyers_pay};
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
+use crate::flyers::Flyers;
 use crate::map::Map;
 use crate::player::{Direction, Player};
 use crate::text;
@@ -15,6 +16,13 @@ pub enum Then {
     Sleep,
 }
 
+/// Who is paying the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Job {
+    Errand,
+    Flyers,
+}
+
 /// What the game is doing right now. Each state accepts different input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -23,7 +31,7 @@ pub enum State {
     /// A dialog box is open; the player cannot move until it is closed.
     Reading { message: &'static str, then: Then },
     /// A dialog announcing money just received.
-    Payment { pesos: u64 },
+    Payment { job: Job, pesos: u64 },
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -35,6 +43,9 @@ const STEP_SECONDS: f32 = 0.22;
 pub const NEIGHBOR: (usize, usize) = (19, 5);
 /// Where the player starts: just outside home.
 pub const START: (usize, usize) = (5, 5);
+
+/// How many activities the player can do before having to sleep.
+const DAILY_ENERGY: u32 = 2;
 
 /// A step in progress. `Player` already holds the destination tile.
 #[derive(Debug, Clone, Copy)]
@@ -52,6 +63,9 @@ pub struct Game {
     step: Option<Step>,
     steps_taken: u32,
     pub errand: Errand,
+    pub flyers: Flyers,
+    /// Spent by trying the paperwork or taking flyers; sleeping restores it.
+    pub energy: u32,
     /// Starts at 1 and advances only by sleeping.
     pub day: u32,
     errands_completed: u32,
@@ -67,6 +81,8 @@ impl Game {
             step: None,
             steps_taken: 0,
             errand: Errand::NotOffered,
+            flyers: Flyers::NotCarrying,
+            energy: DAILY_ENERGY,
             day: 1,
             errands_completed: 0,
             wallet: Wallet::new(),
@@ -119,15 +135,38 @@ impl Game {
     fn arrive_at(&mut self, place: Place) {
         let (message, then) = match place {
             Place::Home => (text::HOME, Then::Sleep),
-            Place::Kiosk => (text::KIOSK, Then::Walk),
+            Place::Kiosk => return self.visit_kiosk(),
+            Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
             Place::Bank => (text::BANK, Then::Walk),
+            Place::Building if self.flyers.deliver(place) => (text::FLYER_AT_BUILDING, Then::Walk),
+            Place::Building => (text::BUILDING, Then::Walk),
             Place::PaperworkWindow => match self.errand {
                 Errand::NotOffered => (text::DOOR_NOTHING, Then::Walk),
+                Errand::Accepted if self.energy == 0 => (text::DOOR_TIRED, Then::Walk),
                 Errand::Accepted => (text::DOOR_GREETING, Then::Fight),
                 Errand::Stamped | Errand::Paid => (text::DOOR_DONE, Then::Walk),
             },
         };
         self.state = State::Reading { message, then };
+    }
+
+    /// Collects the pay for delivered flyers, or hands out a new stack.
+    fn visit_kiosk(&mut self) {
+        if self.flyers.all_delivered() {
+            self.flyers = Flyers::NotCarrying;
+            self.pay(Job::Flyers, flyers_pay(self.day));
+            return;
+        }
+        let message = match self.flyers {
+            Flyers::Delivering { .. } => text::FLYERS_WAITING,
+            Flyers::NotCarrying if self.energy == 0 => text::FLYERS_TIRED,
+            Flyers::NotCarrying => {
+                self.energy -= 1;
+                self.flyers = Flyers::new_stack();
+                text::FLYERS_OFFER
+            }
+        };
+        self.read(message);
     }
 
     /// Talks to the neighbor, which may move the errand forward.
@@ -149,15 +188,20 @@ impl Game {
 
     fn get_paid(&mut self) {
         let pesos = errand_pay(self.day, self.errands_completed);
-        self.wallet.earn(pesos);
         self.errands_completed += 1;
         self.errand = Errand::Paid;
-        self.state = State::Payment { pesos };
+        self.pay(Job::Errand, pesos);
+    }
+
+    fn pay(&mut self, job: Job, pesos: u64) {
+        self.wallet.earn(pesos);
+        self.state = State::Payment { job, pesos };
     }
 
     /// A new day. A finished errand makes room for another one.
     fn sleep(&mut self) {
         self.day += 1;
+        self.energy = DAILY_ENERGY;
         self.errand = match self.errand {
             Errand::Paid => Errand::NotOffered,
             unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Stamped) => unfinished,
@@ -221,7 +265,11 @@ impl Game {
             }
             State::Reading { then, .. } => match then {
                 Then::Walk => self.state = State::Walking,
-                Then::Fight => self.state = State::Fighting(Encounter::new()),
+                Then::Fight => {
+                    // The window only offers a fight while there is energy left.
+                    self.energy -= 1;
+                    self.state = State::Fighting(Encounter::new());
+                }
                 Then::Sleep => self.sleep(),
             },
             State::Payment { .. } => self.state = State::Walking,
@@ -327,9 +375,50 @@ mod tests {
         assert_eq!(
             game.state,
             State::Payment {
+                job: Job::Errand,
                 pesos: errand_pay(3, 2)
             }
         );
+    }
+
+    #[test]
+    fn flyers_cost_energy_and_pay_after_both_doors() {
+        let mut game = game_next_to_neighbor();
+        game.arrive_at(Place::Kiosk);
+        assert_eq!(game.energy, DAILY_ENERGY - 1);
+        game.arrive_at(Place::Bank);
+        game.arrive_at(Place::Building);
+        game.arrive_at(Place::Kiosk);
+        assert_eq!(game.wallet.balance(), flyers_pay(1));
+        assert_eq!(game.flyers, Flyers::NotCarrying);
+    }
+
+    #[test]
+    fn without_energy_there_are_no_flyers_and_no_fight() {
+        let mut game = game_below_door();
+        game.energy = 0;
+        game.arrive_at(Place::Kiosk);
+        assert_eq!(game.flyers, Flyers::NotCarrying);
+        game.state = State::Walking;
+        full_step(&mut game, Direction::Up);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Walking);
+    }
+
+    #[test]
+    fn each_try_at_the_window_costs_energy() {
+        let mut game = game_below_door();
+        full_step(&mut game, Direction::Up);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.energy, DAILY_ENERGY - 1);
+    }
+
+    #[test]
+    fn sleeping_restores_energy() {
+        let mut game = game_next_to_neighbor();
+        game.energy = 0;
+        sleep_one_night(&mut game);
+        assert_eq!(game.energy, DAILY_ENERGY);
     }
 
     #[test]

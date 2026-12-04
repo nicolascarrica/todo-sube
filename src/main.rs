@@ -4,6 +4,7 @@ mod camera;
 mod economy;
 mod encounter;
 mod errand;
+mod flyers;
 mod game;
 mod map;
 mod player;
@@ -12,7 +13,7 @@ mod text;
 mod tile;
 mod wallet;
 
-use game::{Game, State, NEIGHBOR, START};
+use game::{Game, Job, State, NEIGHBOR, START};
 use macroquad::prelude::*;
 use macroquad::rand;
 use player::{Direction, Player};
@@ -98,11 +99,17 @@ async fn main() {
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
-        render::draw_status(game.day, game.wallet.balance());
+        render::draw_status(game.day, game.wallet.balance(), game.energy);
         match game.state {
             State::Walking => {}
             State::Reading { message, .. } => render::draw_dialog(message),
-            State::Payment { pesos } => render::draw_dialog(&text::neighbor_pays(pesos)),
+            State::Payment { job, pesos } => {
+                let message = match job {
+                    Job::Errand => text::neighbor_pays(pesos),
+                    Job::Flyers => text::kiosk_pays(pesos),
+                };
+                render::draw_dialog(&message);
+            }
             State::Fighting(fight) => sheet.draw_encounter(&fight),
         }
 

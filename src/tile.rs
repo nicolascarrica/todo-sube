@@ -12,6 +12,8 @@ pub enum Place {
     Kiosk,
     PaperworkWindow,
     Bank,
+    /// An apartment building.
+    Building,
 }
 
 /// Street furniture standing on the sidewalk or the street.
