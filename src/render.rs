@@ -11,6 +11,7 @@ use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
 use crate::text;
 use crate::tile::{Facade, Prop, Tile};
+use crate::vehicle::Vehicle;
 
 /// Size of one tile in game pixels.
 const TILE_SIZE: f32 = 16.0;
@@ -186,6 +187,16 @@ fn look(facade: Facade) -> Look {
             awning: true,
             vent: false,
         },
+        Facade::Quiniela => Look {
+            roof: GRAY_ROOF,
+            wall: RED_WALL,
+            floors: 1,
+            door: 282,
+            window: Window::One(391),
+            upper_window: 364,
+            awning: true,
+            vent: false,
+        },
         Facade::Chalet => Look {
             roof: TAN_ROOF,
             wall: RED_WALL,
@@ -238,7 +249,7 @@ impl TileSheet {
 
     /// Draws the whole neighborhood and the people in it, back to front, so that
     /// tall things cover whoever stands behind them.
-    pub fn draw_world(&self, game: &Game, dogs: &DogSheet, time: f64) {
+    pub fn draw_world(&self, game: &Game, dogs: &DogSheet, wheels: &WheelSheets, time: f64) {
         let map = &game.map;
         let position = game.visual_position();
         let followers = game.followers();
@@ -271,6 +282,11 @@ impl TileSheet {
             if row == player_row {
                 if game.is_driving() {
                     self.draw_car(game.player.facing, position);
+                } else if let Some(vehicle) = game.riding() {
+                    // Seated: a bit higher, legs still, with the bike in front.
+                    let seated = (position.0, position.1 - BIKE_SEAT_HEIGHT / TILE_SIZE);
+                    self.draw_player(game.player.facing, seated, 0);
+                    wheels.draw(vehicle, game.player.facing, position);
                 } else {
                     self.draw_player(game.player.facing, position, game.walk_frame());
                 }
@@ -554,6 +570,59 @@ const TEXT_SIZE: u16 = 16;
 pub fn preload_letters() {
     let letters: Vec<char> = (' '..='~').chain("áéíóúÁÉÍÓÚñÑüÜ¿¡".chars()).collect();
     get_default_font().populate_font_cache(&letters, TEXT_SIZE);
+}
+
+/// How many pixels higher the rider sits than someone standing.
+const BIKE_SEAT_HEIGHT: f32 = 6.0;
+/// How many pixels below its tile the bike is drawn, so it does not hide the face.
+const BIKE_DROP: f32 = 3.0;
+const MOTO_FRAME_WIDTH: f32 = 24.0;
+
+/// The bike and the motorbike. Each sheet has four frames in a row, facing down,
+/// up, left and right.
+pub struct WheelSheets {
+    bike: Texture2D,
+    moto: Texture2D,
+}
+
+impl WheelSheets {
+    pub fn load() -> Self {
+        let load = |bytes: &[u8]| {
+            let texture = Texture2D::from_file_with_format(bytes, None);
+            texture.set_filter(FilterMode::Nearest);
+            texture
+        };
+        WheelSheets {
+            bike: load(include_bytes!("../assets/bicycle/bike.png")),
+            moto: load(include_bytes!("../assets/bike/moto.png")),
+        }
+    }
+
+    /// `position` is in tiles. Cars come from the tile sheet, not from here.
+    fn draw(&self, vehicle: Vehicle, facing: Direction, position: (f32, f32)) {
+        let (texture, width) = match vehicle {
+            Vehicle::Bike => (&self.bike, TILE_SIZE),
+            Vehicle::Moto => (&self.moto, MOTO_FRAME_WIDTH),
+            Vehicle::Car => return,
+        };
+        let frame = match facing {
+            Direction::Down => 0.0,
+            Direction::Up => 1.0,
+            Direction::Left => 2.0,
+            Direction::Right => 3.0,
+        };
+        draw_texture_ex(
+            texture,
+            // Centered on the tile, even when wider than it.
+            (position.0 * TILE_SIZE - (width - TILE_SIZE) / 2.0).round(),
+            (position.1 * TILE_SIZE).round() + BIKE_DROP,
+            WHITE,
+            DrawTextureParams {
+                source: Some(Rect::new(frame * width, 0.0, width, TILE_SIZE)),
+                ..Default::default()
+            },
+        );
+    }
 }
 
 /// Rows of the dog sheets, which hold 16x16 frames.

@@ -16,19 +16,19 @@ pub type Map = [[Tile; MAP_COLS]; MAP_ROWS];
 /// `z` crosswalk  `Z` crosswalk over a street going up and down
 /// walls: `1` house  `2` kiosk  `3` office  `4` bank  `5` apartments
 ///        `6` pizzeria  `7` vet  `8` chalet
-///        `9` vehicle agency
+///        `9` vehicle agency  `0` betting shop
 /// doors: `H` home  `K` kiosk  `V` paperwork window  `B` bank
-///        `E` apartment building  `P` pizzeria  `Q` vet  `C` chalet  `A` agency
+///        `E` apartment building  `P` pizzeria  `Q` vet  `C` chalet  `A` agency  `L` betting shop
 /// `l` lamp  `b` bench  `t` bin  `s` bus stop  `c` yellow car  `r` red car
 /// `i` traffic light  `m` mailbox  `h` hydrant  `x` crate  `f` fence
 /// `p` `q` people
 const TOWN: [&str; MAP_ROWS] = [
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTT....T.=:=.T.T.333333.=:=.T..T..=:=.T.T....T",
-    "TT.....T.=:=....T333333.=:=.......=:=.....555T",
-    "T.1111...=:=.222.333333.=:=.66666.=:=.7777555T",
-    "T.11H1m.t=:=.2K2h33V333.=:=.66P66x=:=t7Q77555T",
-    "Tb.......ZZZ..........q.ZZZ.......ZZZ......p.T",
+    "TT.....T.=:=....T333333.=:=.......=:=.....000T",
+    "T.1111...=:=.222.333333.=:=.66666.=:=.7777000T",
+    "T.11H1m.t=:=.2K2h33V333.=:=.66P66x=:=t7Q770L0T",
+    "Tb.......ZZZ..........q.ZZZ.......ZZZ........T",
     "T=======z===z==========z===z=====z===z=======T",
     "T-------z===z----------z===z-----z===z-------T",
     "T==r====z===z====c=====z===z==c==z===z===r===T",
@@ -95,8 +95,10 @@ fn tile_for(symbol: char) -> Tile {
         '7' => Tile::Wall(Facade::Vet),
         '8' => Tile::Wall(Facade::Chalet),
         '9' => Tile::Wall(Facade::Agency),
+        '0' => Tile::Wall(Facade::Quiniela),
         'H' => Tile::Door(Place::Home),
         'A' => Tile::Door(Place::Agency),
+        'L' => Tile::Door(Place::Quiniela),
         'K' => Tile::Door(Place::Kiosk),
         'V' => Tile::Door(Place::PaperworkWindow),
         'B' => Tile::Door(Place::Bank),

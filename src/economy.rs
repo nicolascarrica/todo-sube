@@ -25,6 +25,8 @@ const FIRST_BIKE_PRICE: f64 = 7500.0;
 const FIRST_MOTO_PRICE: f64 = 22500.0;
 /// Cars are priced in dollars, so inflation does not move them.
 pub const CAR_PRICE_DOLLARS: u64 = 40;
+/// What one bet costs on day 1, in pesos.
+const FIRST_STAKE: f64 = 3000.0;
 /// What a packet of yerba costs on day 1, in pesos.
 const FIRST_YERBA_PRICE: f64 = 1500.0;
 /// Extra pay for each errand already completed (0.1 is 10% of the starting pay).
@@ -97,6 +99,10 @@ pub fn bike_price(day: u32) -> u64 {
 
 pub fn moto_price(day: u32) -> u64 {
     (FIRST_MOTO_PRICE * price_index(day)).round() as u64
+}
+
+pub fn bet_stake(day: u32) -> u64 {
+    (FIRST_STAKE * price_index(day)).round() as u64
 }
 
 /// How many whole dollars `pesos` can buy, and what they cost in pesos.

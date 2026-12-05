@@ -2,6 +2,7 @@
 //! Line breaks are manual: keep lines under about 28 characters so they fit on screen.
 
 use crate::game::Hint;
+use crate::quiniela::Choice;
 use crate::tile::Place;
 use crate::vehicle::{Price, Vehicle};
 
@@ -62,7 +63,8 @@ pub fn sign(place: Place) -> &'static str {
         Place::Pizzeria => "PIZZERÍA",
         Place::Vet => "VETERINARIA",
         Place::Chalet => "CHALET",
-        Place::Agency => "AGENCIA",
+        Place::Agency => "VEHÍCULOS",
+        Place::Quiniela => "QUINIELA",
     }
 }
 
@@ -75,8 +77,28 @@ pub fn neighbor_pays(pesos: u64) -> String {
 }
 pub const NEIGHBOR_THANKS: &str = "Hoy no tengo más nada.\nPasá mañana, corazón.";
 
-// Vehicle agency
-pub const AGENCY_LOCKED: &str = "Agencia. \"El próximo\nmodelo todavía no llegó.\"";
+// Betting shop
+pub const BETS_OVER: &str = "\"Por hoy ya está.\nMañana volvés a perder.\"";
+pub const BETS_TOO_POOR: &str = "\"Sin plata no hay suerte.\"";
+/// The betting menu. Only the highlighted option is shown.
+pub fn betting(stake: u64, choice: Choice) -> String {
+    let option = match choice {
+        Choice::Head => "A la cabeza (x7)",
+        Choice::Prizes => "A los premios (x2)",
+        Choice::Leave => "Me voy",
+    };
+    format!("Quiniela. Jugada: ${stake}\n> {option}\nFlechas: cambiar. Z: ok")
+}
+pub fn bet_result(prize: u64) -> String {
+    if prize == 0 {
+        "Salió cualquier número.\nPerdiste la jugada.".to_owned()
+    } else {
+        format!("¡SALIÓ! Cobrás\n${prize}.")
+    }
+}
+
+// Vehicle shop
+pub const AGENCY_LOCKED: &str = "\"El próximo modelo\ntodavía no llegó.\"";
 pub const AGENCY_NOTHING_LEFT: &str = "\"Ya tenés auto. Ahora\nsufrí con la nafta.\"";
 pub const AGENCY_TOO_POOR: &str = "\"No te alcanza, maestro.\"";
 /// The agency's offer, with a mark on the highlighted answer.

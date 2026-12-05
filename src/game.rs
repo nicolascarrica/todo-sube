@@ -2,14 +2,15 @@ use crate::arbolito::Shift;
 use crate::delivery::Delivery;
 use crate::dogs::DogWalk;
 use crate::economy::{
-    buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, errand_pay, flyers_pay,
-    street_deal_gain,
+    bet_stake, buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, errand_pay,
+    flyers_pay, street_deal_gain,
 };
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
 use crate::flyers::Flyers;
 use crate::map::{town, Map};
 use crate::player::{Direction, Player};
+use crate::quiniela::{Choice, DAILY_BETS};
 use crate::text;
 use crate::tile::{Place, Tile};
 use crate::vehicle::{Price, Vehicle};
@@ -74,6 +75,10 @@ pub enum State {
     Caught { fine: u64 },
     /// The agency offers a vehicle. `buy` is the highlighted answer.
     Shopping { vehicle: Vehicle, buy: bool },
+    /// At the betting counter, with one option highlighted.
+    Betting(Choice),
+    /// The result of a bet: what came back, zero if lost.
+    BetResult { prize: u64 },
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -148,6 +153,7 @@ pub struct Game {
     pub changer_open: bool,
     /// The best vehicle owned.
     pub vehicle: Option<Vehicle>,
+    pub bets_left: u32,
     /// Starts at 1 and advances only by sleeping.
     pub day: u32,
     errands_completed: u32,
@@ -182,6 +188,7 @@ impl Game {
             walks_paid: 0,
             changer_open: false,
             vehicle: None,
+            bets_left: DAILY_BETS,
             day: 1,
             errands_completed: 0,
             wallet: Wallet::new(),
@@ -237,6 +244,8 @@ impl Game {
             State::Intro { .. }
             | State::Hustling(_)
             | State::Shopping { .. }
+            | State::Betting(_)
+            | State::BetResult { .. }
             | State::Caught { .. }
             | State::Reading { .. }
             | State::Payment { .. }
@@ -279,6 +288,19 @@ impl Game {
     /// Whether the player is shown in their car. Dogs are walked on foot.
     pub fn is_driving(&self) -> bool {
         self.vehicle == Some(Vehicle::Car) && self.dogs.is_none()
+    }
+
+    /// The two-wheeler the player is shown on: their own, or the bike the pizzeria lends.
+    pub fn riding(&self) -> Option<Vehicle> {
+        if self.dogs.is_some() {
+            return None;
+        }
+        match self.vehicle {
+            Some(Vehicle::Bike) => Some(Vehicle::Bike),
+            Some(Vehicle::Moto) => Some(Vehicle::Moto),
+            Some(Vehicle::Car) => None,
+            None => self.delivery.map(|_| Vehicle::Bike),
+        }
     }
 
     /// Time to cross one tile with whatever the player is using.
@@ -342,6 +364,7 @@ impl Game {
             Place::Kiosk => return self.visit_kiosk(),
             Place::Pizzeria => return self.visit_pizzeria(),
             Place::Agency => return self.visit_agency(),
+            Place::Quiniela => return self.visit_quiniela(),
             Place::Chalet if self.pick_up_dog(place) => return,
             Place::Chalet => (text::CHALET, Then::Walk),
             Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
@@ -470,6 +493,30 @@ impl Game {
     #[cfg(debug_assertions)]
     pub fn cheat_energy(&mut self) {
         self.energy = DAILY_ENERGY;
+    }
+
+    /// Opens the betting menu, if the player may still bet today.
+    fn visit_quiniela(&mut self) {
+        if self.bets_left == 0 {
+            self.read(text::BETS_OVER);
+        } else if self.wallet.balance() < bet_stake(self.day) {
+            self.read(text::BETS_TOO_POOR);
+        } else {
+            // "Leave" starts highlighted, so mashing confirm never gambles.
+            self.state = State::Betting(Choice::Leave);
+        }
+    }
+
+    fn bet(&mut self, choice: Choice, roll: u32) {
+        let stake = bet_stake(self.day);
+        if choice == Choice::Leave || !self.wallet.spend(stake) {
+            self.state = State::Walking;
+            return;
+        }
+        self.bets_left -= 1;
+        let prize = choice.play(stake, roll);
+        self.wallet.earn(prize);
+        self.state = State::BetResult { prize };
     }
 
     /// Offers the next vehicle, if the level and the money allow it.
@@ -631,6 +678,7 @@ impl Game {
         self.day += 1;
         self.energy = DAILY_ENERGY;
         self.mates_left = DAILY_MATES;
+        self.bets_left = DAILY_BETS;
         self.delivery = None; // Yesterday's pizza is not going anywhere.
         self.dogs = None; // The owners picked their dogs up.
         self.errand = match self.errand {
@@ -710,8 +758,13 @@ impl Game {
         match &mut self.state {
             State::Hustling(shift) => shift.offering = !shift.offering,
             State::Shopping { buy, .. } => *buy = !*buy,
+            State::Betting(choice) => match direction {
+                Direction::Up | Direction::Left => *choice = choice.previous(),
+                Direction::Down | Direction::Right => *choice = choice.next(),
+            },
             State::Intro { .. }
             | State::Caught { .. }
+            | State::BetResult { .. }
             | State::Walking
             | State::Reading { .. }
             | State::Payment { .. }
@@ -769,6 +822,11 @@ impl Game {
                 self.buy(vehicle);
             }
             State::Shopping { buy: false, .. } => self.state = State::Walking,
+            State::Betting(choice) => {
+                let choice = *choice;
+                self.bet(choice, rolls.0);
+            }
+            State::BetResult { .. } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
                 Phase::Choosing => fight.act(Action::ALL[fight.cursor], rolls.0, rolls.1),
                 Phase::Report { .. } => match fight.result() {
@@ -1164,6 +1222,37 @@ mod tests {
             game.cheat_next_level();
             assert_eq!(game.level(), level);
         }
+    }
+
+    #[test]
+    fn a_winning_bet_pays_the_stake_back_many_times() {
+        let mut game = game_next_to_neighbor();
+        game.wallet.earn(bet_stake(1));
+        game.arrive_at(Place::Quiniela);
+        game.navigate(Direction::Down); // From "leave" to "head".
+        game.confirm((0, 0));
+        assert_eq!(game.wallet.balance(), 7 * bet_stake(1));
+        assert_eq!(game.bets_left, DAILY_BETS - 1);
+    }
+
+    #[test]
+    fn confirming_right_away_bets_nothing() {
+        let mut game = game_next_to_neighbor();
+        game.wallet.earn(bet_stake(1));
+        game.arrive_at(Place::Quiniela);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.wallet.balance(), bet_stake(1));
+        assert_eq!(game.bets_left, DAILY_BETS);
+    }
+
+    #[test]
+    fn the_pizzeria_lends_a_bike_to_whoever_has_none() {
+        let mut game = game_next_to_neighbor();
+        assert_eq!(game.riding(), None);
+        game.arrive_at(Place::Pizzeria);
+        assert_eq!(game.riding(), Some(Vehicle::Bike));
+        game.vehicle = Some(Vehicle::Moto);
+        assert_eq!(game.riding(), Some(Vehicle::Moto));
     }
 
     #[test]

@@ -10,6 +10,7 @@ pub enum Facade {
     Vet,
     Chalet,
     Agency,
+    Quiniela,
 }
 
 /// The places the player can go into.
@@ -27,6 +28,8 @@ pub enum Place {
     Chalet,
     /// Where vehicles are sold.
     Agency,
+    /// The betting shop.
+    Quiniela,
 }
 
 impl Place {
@@ -42,6 +45,7 @@ impl Place {
             Place::Vet => Facade::Vet,
             Place::Chalet => Facade::Chalet,
             Place::Agency => Facade::Agency,
+            Place::Quiniela => Facade::Quiniela,
         }
     }
 }

@@ -11,6 +11,7 @@ mod flyers;
 mod game;
 mod map;
 mod player;
+mod quiniela;
 mod render;
 mod text;
 mod tile;
@@ -21,7 +22,7 @@ use game::{Game, Job, State, START};
 use macroquad::prelude::*;
 use macroquad::rand;
 use player::{Direction, Player};
-use render::{DogSheet, TileSheet, GAME_HEIGHT, GAME_WIDTH};
+use render::{DogSheet, TileSheet, WheelSheets, GAME_HEIGHT, GAME_WIDTH};
 
 /// How many times bigger than the virtual screen the window starts.
 const INITIAL_SCALE: f32 = 4.0;
@@ -72,6 +73,7 @@ async fn main() {
     render::preload_letters();
     let sheet = TileSheet::load();
     let dog_sheet = DogSheet::load();
+    let wheels = WheelSheets::load();
     rand::srand(macroquad::miniquad::date::now() as u64);
 
     // Off-screen canvas where the whole game is drawn at its real, small size.
@@ -112,7 +114,7 @@ async fn main() {
         let position = game.visual_position();
         set_camera(&render::world_camera(&canvas, position));
         clear_background(BLACK);
-        sheet.draw_world(&game, &dog_sheet, get_time());
+        sheet.draw_world(&game, &dog_sheet, &wheels, get_time());
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
@@ -140,6 +142,10 @@ async fn main() {
             State::Shopping { vehicle, buy } => {
                 render::draw_dialog(&text::offer(vehicle, vehicle.price(game.day), buy));
             }
+            State::Betting(choice) => {
+                render::draw_dialog(&text::betting(economy::bet_stake(game.day), choice));
+            }
+            State::BetResult { prize } => render::draw_dialog(&text::bet_result(prize)),
             State::Caught { fine } => render::draw_dialog(&text::caught(fine)),
             State::Exchanging { buy } => {
                 let rate = game.dollar_rate;
