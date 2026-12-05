@@ -102,7 +102,7 @@ Playtest feedback (2026-12-05), fixed: dogs now come from three of five homes th
 
 **Publishing plan (Nicolas agreed 2026-12-05):** close the game with a good ending, publish on itch.io (Spanish, pay what you want), gather opinions, then decide about CrazyGames for ad revenue (needs English, PEGI 12, their SDK after being selected; the quiniela and the arbolito may be a problem).
 
-Web build works (`build-web.ps1`, tested in headless Edge 2026-12-05; sound not heard yet).
+Web build works (`build-web.ps1`); Nicolas confirmed it runs in the browser with music (2026-12-05).
 
 Next:
 1. Final screen with a summary of the run and "play again".
