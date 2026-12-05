@@ -122,6 +122,7 @@ pub fn cue(before: &State, after: &State) -> Option<Cue> {
         | State::Shopping { .. }
         | State::Betting(_)
         | State::HouseOffer { .. }
+        | State::Summary { .. }
         | State::Accosted { .. }
         | State::StreetDeal(_)
         | State::Ringing { .. }

@@ -24,10 +24,10 @@ mod ui;
 mod vehicle;
 mod wallet;
 
-use game::{Game, Job, State, START};
+use game::{Game, Job, State};
 use macroquad::prelude::*;
 use macroquad::rand;
-use player::{Direction, Player};
+use player::Direction;
 use render::{DogSheet, TileSheet, WheelSheets, GAME_HEIGHT, GAME_WIDTH};
 use speaker::Speaker;
 
@@ -75,10 +75,7 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    let mut first_map = map::neighborhood();
-    city::dress(&mut first_map, 1);
-    let mut game = Game::new(first_map, Player::new(START.0, START.1));
-    game.start_intro();
+    let mut game = Game::from_the_start();
     ui::preload_letters();
     let sheet = TileSheet::load();
     let dog_sheet = DogSheet::load();
@@ -139,6 +136,9 @@ async fn main() {
             if is_key_pressed(KeyCode::F5) {
                 game.cheat_call();
             }
+            if is_key_pressed(KeyCode::F6) {
+                game.cheat_ending();
+            }
         }
 
         // 1. Draw the world onto the canvas, in game pixels, following the player.
@@ -182,6 +182,12 @@ async fn main() {
             }
             State::HouseOffer { buy } => ui::draw_dialog(&text::house_offer(buy)),
             State::Finale(ending) => ui::draw_ending(&text::finale(ending, game.day)),
+            State::Summary { again } => ui::draw_ending(&text::summary(
+                game.day,
+                game.jobs_done,
+                game.street_losses,
+                again,
+            )),
             State::Betting(choice) => {
                 ui::draw_dialog(&text::betting(economy::bet_stake(game.day), choice));
             }

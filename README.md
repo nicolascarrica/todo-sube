@@ -23,7 +23,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Walk dogs for the vet: pick up three from different homes each time, let them follow you around, and fetch the one that runs away.
 - Do the pizza and the dog walk once and a shady job appears: changing money on the street. The more deals, the bigger the pot and the risk of an inspector.
 - Buy a bike and then a motorbike (in pesos), and finally a car (in dollars) at the vehicle shop, one per level. They make you faster and give pizzas more time.
-- Save US$150 and buy your house at the real estate office. The ending depends on how many days it took.
+- Save US$150 and buy your house at the real estate office. The ending depends on how many days it took, and a summary of your run lets you play again.
 - Bet at the quiniela, up to three times a day. The house has the edge.
 - Drink mate (M) to get energy back, up to twice a day.
 - Watch out on the street: a crypto seller, a "fixer" and a snatcher who only takes pesos.
@@ -50,7 +50,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 | S | Sound on and off |
 | Z, Enter or Space | Talk to who you are facing, confirm, close dialogs |
 
-Debug builds (`cargo run`) also have test shortcuts: F1 goes up one level, F2 gives pesos and dollars, F3 refills energy, F4 puts a stranger ahead, F5 makes the phone ring.
+Debug builds (`cargo run`) also have test shortcuts: F1 goes up one level, F2 gives pesos and dollars, F3 refills energy, F4 puts a stranger ahead, F5 makes the phone ring, F6 jumps to the ending.
 
 ## Run it
 

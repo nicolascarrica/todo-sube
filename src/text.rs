@@ -189,7 +189,17 @@ pub fn finale(ending: Ending, day: u32) -> String {
         Ending::Damp => "Tiene humedad en todas\nlas paredes. Pero es tuya.",
         Ending::ForTheGrandchildren => "La van a disfrutar\ntus nietos. Con suerte.",
     };
-    format!("¡CASA PROPIA!\nDía {day}.\n\n{story}\n\nZ: seguir jugando")
+    format!("¡CASA PROPIA!\nDía {day}.\n\n{story}\n\nZ: ver tu partida")
+}
+
+/// The numbers of the run, shown after the ending.
+pub fn summary(day: u32, jobs: u32, lost: u64, again: bool) -> String {
+    let (keep, restart) = if again { (" ", ">") } else { (">", " ") };
+    let lost = thousands(lost);
+    format!(
+        "TU PARTIDA\n\nDías: {day}\nChangas hechas: {jobs}\nTe sacaron: ${lost}\n\n\
+         {keep} Seguir paseando\n{restart} Jugar de nuevo"
+    )
 }
 
 // Betting shop
@@ -442,6 +452,10 @@ mod tests {
         ] {
             messages.push(street_deal(deal));
         }
+        // The full screen has room for more lines than a dialog.
+        let screen = summary(999, 999, 999_999_999, false);
+        assert!(screen.lines().count() <= 8);
+        assert!(screen.lines().all(|line| line.chars().count() <= 30));
         for message in messages {
             assert!(message.lines().count() <= 3, "{message}");
             for line in message.lines() {

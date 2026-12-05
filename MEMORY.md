@@ -96,7 +96,7 @@ First full playthrough without shortcuts (Nicolas, 2026-12-05): house bought on 
 
 All of that was added on 2026-12-05 and is **waiting for his playtest**: rotating errands; `street.rs` (crypto seller, fixer, snatcher who only takes pesos; one a day from day 2); `phone.rs` (P; cracked phone misreads the dollar 1 in 4 mornings; new phone sold at the supermarket buys dollars with a 5% fee; calls offer a job for the day); `city.rs` (parked cars and bystanders change daily); `sound.rs` + `speaker.rs` (square-wave effects and a loop composed in code, no sound files; S mutes). The macroquad `audio` feature was turned on for this.
 
-Debug keys: F1 level, F2 money, F3 energy, F4 stranger ahead, F5 phone call.
+Debug keys: F1 level, F2 money, F3 energy, F4 stranger ahead, F5 phone call, F6 ending.
 
 Playtest feedback (2026-12-05), fixed: dogs now come from three of five homes that rotate (never the bank; new PH, DÚPLEX and CASITA in the south east), six runaway hideouts, crypto seller pays 35% (x3).
 
@@ -105,7 +105,7 @@ Playtest feedback (2026-12-05), fixed: dogs now come from three of five homes th
 Web build works (`build-web.ps1`); Nicolas confirmed it runs in the browser with music (2026-12-05).
 
 Next:
-1. Final screen with a summary of the run and "play again".
+1. (Done 2026-12-05) Final screen, summary (days, jobs, pesos lost on the street) and "play again".
 2. Tune balance from his next playthrough.
 3. itch.io page (disclose the AI-made bike and motorbike art).
 

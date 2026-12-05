@@ -10,7 +10,7 @@ use crate::economy::{
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::{Errand, Task, DAYS_BETWEEN_ERRANDS};
 use crate::flyers::Flyers;
-use crate::map::{town, Map};
+use crate::map::{neighborhood, town, Map};
 use crate::phone::Phone;
 use crate::player::{Direction, Player};
 use crate::quiniela::{Choice, DAILY_BETS};
@@ -94,6 +94,8 @@ pub enum State {
     HouseOffer { buy: bool },
     /// The house is bought: how the story ends.
     Finale(Ending),
+    /// The numbers of the run. `again` is the highlighted answer: starting over.
+    Summary { again: bool },
     /// Someone on the street wants money. `risk` is the highlighted answer: paying
     /// them, or running from the snatcher.
     Accosted { kind: Stranger, risk: bool },
@@ -183,6 +185,10 @@ pub struct Game {
     pub vehicle: Option<Vehicle>,
     pub bets_left: u32,
     pub owns_house: bool,
+    /// Paid jobs finished, for the summary at the end.
+    pub jobs_done: u32,
+    /// Pesos taken by scams, snatchers and fines, for the summary at the end.
+    pub street_losses: u64,
     pub phone: Phone,
     /// What the phone showed this morning, which may be wrong.
     pub phone_rate: u64,
@@ -230,6 +236,8 @@ impl Game {
             vehicle: None,
             bets_left: DAILY_BETS,
             owns_house: false,
+            jobs_done: 0,
+            street_losses: 0,
             phone: Phone::Cracked,
             phone_rate: dollar_trend(1),
             call: None,
@@ -242,6 +250,15 @@ impl Game {
             dollars: 0,
             dollar_rate: dollar_trend(1),
         }
+    }
+
+    /// A game from the very beginning: the closed neighborhood and the intro.
+    pub fn from_the_start() -> Self {
+        let mut map = neighborhood();
+        city::dress(&mut map, 1);
+        let mut game = Game::new(map, Player::new(START.0, START.1));
+        game.start_intro();
+        game
     }
 
     /// What the neighbor is asking for at the moment.
@@ -326,6 +343,7 @@ impl Game {
             | State::Betting(_)
             | State::HouseOffer { .. }
             | State::Finale(_)
+            | State::Summary { .. }
             | State::BetResult { .. }
             | State::Caught { .. }
             | State::Accosted { .. }
@@ -475,6 +493,7 @@ impl Game {
             Deal::TooPoor | Deal::Escaped => {}
             Deal::Profit(gain) => self.wallet.earn(gain),
             Deal::Scammed(lost) | Deal::Robbed(lost) => {
+                self.street_losses = self.street_losses.saturating_add(lost);
                 let paid = self.wallet.spend(lost);
                 debug_assert!(paid, "never more than the balance");
             }
@@ -704,6 +723,15 @@ impl Game {
         }
     }
 
+    /// Test shortcut: the house is bought right now.
+    #[cfg(debug_assertions)]
+    pub fn cheat_ending(&mut self) {
+        if self.state == State::Walking && !self.owns_house {
+            self.dollars += HOUSE_PRICE_DOLLARS;
+            self.buy_house();
+        }
+    }
+
     /// Test shortcut: free pesos and dollars.
     #[cfg(debug_assertions)]
     pub fn cheat_money(&mut self) {
@@ -820,6 +848,7 @@ impl Game {
             self.state = State::Hustling(shift);
         } else {
             let fine = self.wallet.balance() / FINE_DIVISOR;
+            self.street_losses = self.street_losses.saturating_add(fine);
             let paid = self.wallet.spend(fine);
             debug_assert!(paid, "a fraction of the balance is always affordable");
             self.state = State::Caught { fine };
@@ -922,6 +951,7 @@ impl Game {
     }
 
     fn pay(&mut self, job: Job, pesos: u64) {
+        self.jobs_done += 1;
         self.wallet.earn(pesos);
         self.state = State::Payment { job, pesos };
     }
@@ -1021,6 +1051,7 @@ impl Game {
             State::Hustling(shift) => shift.offering = !shift.offering,
             State::Shopping { buy, .. } | State::HouseOffer { buy } => *buy = !*buy,
             State::Accosted { risk, .. } => *risk = !*risk,
+            State::Summary { again } => *again = !*again,
             State::Ringing { accept, .. } => *accept = !*accept,
             State::App { buy } | State::PhoneShop { buy } => *buy = !*buy,
             State::Betting(choice) => match direction {
@@ -1116,7 +1147,11 @@ impl Game {
                 let choice = *choice;
                 self.bet(choice, rolls.0);
             }
-            State::BetResult { .. } | State::Finale(_) => self.state = State::Walking,
+            State::BetResult { .. } => self.state = State::Walking,
+            // "Keep walking" starts highlighted, so nobody loses a run by accident.
+            State::Finale(_) => self.state = State::Summary { again: false },
+            State::Summary { again: false } => self.state = State::Walking,
+            State::Summary { again: true } => *self = Game::from_the_start(),
             State::Accosted { kind, risk } => {
                 let (kind, risk) = (*kind, *risk);
                 self.answer_passerby(kind, risk, rolls.0);
@@ -1571,7 +1606,7 @@ mod tests {
         assert_eq!(game.dollars, 3);
         assert!(game.owns_house);
         game.confirm(NO_ROLLS);
-        assert_eq!(game.state, State::Walking);
+        assert!(matches!(game.state, State::Summary { .. }));
     }
 
     #[test]
@@ -1702,6 +1737,43 @@ mod tests {
         game.confirm(NO_ROLLS);
         assert_eq!(game.dollars, 1);
         assert_eq!(game.wallet.balance(), 0);
+    }
+
+    #[test]
+    fn the_summary_counts_jobs_and_money_lost_on_the_street() {
+        let mut game = game_next_to_neighbor();
+        game.errand = Errand::Done;
+        game.confirm(NO_ROLLS); // Get paid.
+        game.state = State::Accosted {
+            kind: Stranger::Snatcher,
+            risk: false,
+        };
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.jobs_done, 1);
+        assert_eq!(game.street_losses, errand_pay(1, 0) / 10);
+    }
+
+    #[test]
+    fn after_the_ending_the_player_may_keep_walking() {
+        let mut game = game_next_to_neighbor();
+        game.state = State::Finale(Ending::Great);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Summary { again: false });
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Walking);
+    }
+
+    #[test]
+    fn playing_again_starts_from_zero() {
+        let mut game = game_next_to_neighbor();
+        game.day = 9;
+        game.owns_house = true;
+        game.jobs_done = 12;
+        game.state = State::Summary { again: false };
+        game.navigate(Direction::Down);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Intro { page: 0 });
+        assert_eq!((game.day, game.jobs_done, game.owns_house), (1, 0, false));
     }
 
     #[test]
