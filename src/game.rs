@@ -3,7 +3,8 @@ use crate::delivery::Delivery;
 use crate::dogs::DogWalk;
 use crate::economy::{
     bet_stake, buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, ending,
-    errand_pay, flyers_pay, simple_errand_pay, street_deal_gain, Ending, HOUSE_PRICE_DOLLARS,
+    errand_pay, flyers_pay, simple_errand_pay, street_deal_gain, street_stake, Ending,
+    HOUSE_PRICE_DOLLARS,
 };
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::{Errand, Task, DAYS_BETWEEN_ERRANDS};
@@ -11,6 +12,7 @@ use crate::flyers::Flyers;
 use crate::map::{town, Map};
 use crate::player::{Direction, Player};
 use crate::quiniela::{Choice, DAILY_BETS};
+use crate::street::{self, Deal, Passerby, Stranger};
 use crate::text;
 use crate::tile::{Place, Tile};
 use crate::vehicle::{Price, Vehicle};
@@ -87,6 +89,11 @@ pub enum State {
     HouseOffer { buy: bool },
     /// The house is bought: how the story ends.
     Finale(Ending),
+    /// Someone on the street wants money. `risk` is the highlighted answer: paying
+    /// them, or running from the snatcher.
+    Accosted { kind: Stranger, risk: bool },
+    /// How the meeting on the street ended.
+    StreetDeal(Deal),
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -163,6 +170,8 @@ pub struct Game {
     pub vehicle: Option<Vehicle>,
     pub bets_left: u32,
     pub owns_house: bool,
+    /// Whoever is waiting on the street today.
+    pub passerby: Option<Passerby>,
     /// Starts at 1 and advances only by sleeping.
     pub day: u32,
     errands_completed: u32,
@@ -201,6 +210,7 @@ impl Game {
             vehicle: None,
             bets_left: DAILY_BETS,
             owns_house: false,
+            passerby: None,
             day: 1,
             errands_completed: 0,
             errand_paid_on: 0,
@@ -292,6 +302,8 @@ impl Game {
             | State::Finale(_)
             | State::BetResult { .. }
             | State::Caught { .. }
+            | State::Accosted { .. }
+            | State::StreetDeal(_)
             | State::Reading { .. }
             | State::Payment { .. }
             | State::NewDay { .. }
@@ -399,7 +411,50 @@ impl Game {
         // React only on arrival, so bumping a wall while on a door does nothing.
         if let Tile::Door(place) = tile {
             self.arrive_at(place);
+        } else if self.delivery.is_none() {
+            self.meet_passerby(position);
         }
+    }
+
+    /// Stops the player if today's stranger is next to `tile`. They only try once.
+    fn meet_passerby(&mut self, tile: (usize, usize)) {
+        let Some(passerby) = self.passerby.filter(|passerby| passerby.reaches(tile)) else {
+            return;
+        };
+        self.passerby = None;
+        if passerby.kind == Stranger::Snatcher && self.wallet.balance() == 0 {
+            self.read(text::NOTHING_TO_STEAL);
+            return;
+        }
+        // The careful answer starts highlighted.
+        self.state = State::Accosted {
+            kind: passerby.kind,
+            risk: false,
+        };
+    }
+
+    fn answer_passerby(&mut self, kind: Stranger, risk: bool, roll: u32) {
+        let paperwork = self.errand == Errand::Accepted && self.task() == Task::Paperwork;
+        let stake = street_stake(self.day);
+        let deal = street::settle(kind, risk, roll, self.wallet.balance(), stake, paperwork);
+        match deal {
+            Deal::Ignored => {
+                self.state = State::Walking;
+                return;
+            }
+            Deal::TooPoor | Deal::Escaped => {}
+            Deal::Profit(gain) => self.wallet.earn(gain),
+            Deal::Scammed(lost) | Deal::Robbed(lost) => {
+                let paid = self.wallet.spend(lost);
+                debug_assert!(paid, "never more than the balance");
+            }
+            Deal::Stamped(cost) => {
+                let paid = self.wallet.spend(cost);
+                debug_assert!(paid, "never more than the balance");
+                self.errand = Errand::Done;
+            }
+        }
+        self.state = State::StreetDeal(deal);
     }
 
     fn arrive_at(&mut self, place: Place) {
@@ -535,6 +590,30 @@ impl Game {
         self.step = None;
         self.energy = DAILY_ENERGY;
         self.state = State::Walking;
+    }
+
+    /// Test shortcut: a stranger right in front of the player, a different one each time.
+    #[cfg(debug_assertions)]
+    pub fn cheat_stranger(&mut self) {
+        let kind = match self.passerby.map(|passerby| passerby.kind) {
+            Some(Stranger::CryptoSeller) => Stranger::Fixer,
+            Some(Stranger::Fixer) => Stranger::Snatcher,
+            Some(Stranger::Snatcher) | None => Stranger::CryptoSeller,
+        };
+        // Two tiles ahead, so that one step meets them.
+        let ahead = self.player.next_tile(self.player.facing);
+        if let Some((column, row)) = ahead {
+            let (column, row) = match self.player.facing {
+                Direction::Up => (column, row.saturating_sub(1)),
+                Direction::Down => (column, row + 1),
+                Direction::Left => (column.saturating_sub(1), row),
+                Direction::Right => (column + 1, row),
+            };
+            self.passerby = Some(Passerby {
+                kind,
+                at: (column, row),
+            });
+        }
     }
 
     /// Test shortcut: free pesos and dollars.
@@ -754,7 +833,7 @@ impl Game {
     }
 
     /// A new day. Some time after paying, the neighbor needs help again.
-    fn sleep(&mut self, roll: u32) {
+    fn sleep(&mut self, (roll, events): (u32, u32)) {
         self.day += 1;
         self.energy = DAILY_ENERGY;
         self.mates_left = DAILY_MATES;
@@ -768,6 +847,8 @@ impl Game {
             Errand::Paid => Errand::Paid,
             unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Done) => unfinished,
         };
+        // Day one is for learning; from then on someone is always lurking.
+        self.passerby = Some(street::today(events, self.expanded));
         let previous_rate = self.dollar_rate;
         self.dollar_rate = dollar_rate(self.day, roll);
         self.state = State::NewDay { previous_rate };
@@ -841,6 +922,7 @@ impl Game {
         match &mut self.state {
             State::Hustling(shift) => shift.offering = !shift.offering,
             State::Shopping { buy, .. } | State::HouseOffer { buy } => *buy = !*buy,
+            State::Accosted { risk, .. } => *risk = !*risk,
             State::Betting(choice) => match direction {
                 Direction::Up | Direction::Left => *choice = choice.previous(),
                 Direction::Down | Direction::Right => *choice = choice.next(),
@@ -849,6 +931,7 @@ impl Game {
             | State::Caught { .. }
             | State::BetResult { .. }
             | State::Finale(_)
+            | State::StreetDeal(_)
             | State::Walking
             | State::Reading { .. }
             | State::Payment { .. }
@@ -891,7 +974,7 @@ impl Game {
                     self.energy -= 1;
                     self.state = State::Fighting(Encounter::new());
                 }
-                Then::Sleep => self.sleep(rolls.0),
+                Then::Sleep => self.sleep(rolls),
             },
             State::Payment { .. } => self.close_payment(),
             State::NewDay { .. } | State::Caught { .. } => self.state = State::Walking,
@@ -911,6 +994,11 @@ impl Game {
                 self.bet(choice, rolls.0);
             }
             State::BetResult { .. } | State::Finale(_) => self.state = State::Walking,
+            State::Accosted { kind, risk } => {
+                let (kind, risk) = (*kind, *risk);
+                self.answer_passerby(kind, risk, rolls.0);
+            }
+            State::StreetDeal(_) => self.state = State::Walking,
             State::HouseOffer { buy: true } => self.buy_house(),
             State::HouseOffer { buy: false } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
@@ -1391,6 +1479,57 @@ mod tests {
         game.energy = 0;
         game.arrive_at(Place::Bank);
         assert_eq!(game.errand, Errand::Accepted);
+    }
+
+    #[test]
+    fn walking_up_to_a_stranger_starts_the_meeting_once() {
+        let mut game = Game::new(test_map(), Player::new(10, 10));
+        game.passerby = Some(Passerby {
+            kind: Stranger::CryptoSeller,
+            at: (12, 10),
+        });
+        full_step(&mut game, Direction::Right);
+        assert!(matches!(game.state, State::Accosted { .. }));
+        game.confirm(NO_ROLLS); // "No" is highlighted.
+        assert_eq!(game.state, State::Walking);
+        assert_eq!(game.passerby, None);
+    }
+
+    #[test]
+    fn the_snatcher_takes_pesos_but_not_dollars() {
+        let mut game = Game::new(test_map(), Player::new(10, 10));
+        game.wallet.earn(1000);
+        game.dollars = 20;
+        game.state = State::Accosted {
+            kind: Stranger::Snatcher,
+            risk: false,
+        };
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::StreetDeal(Deal::Robbed(100)));
+        assert_eq!(game.wallet.balance(), 900);
+        assert_eq!(game.dollars, 20);
+    }
+
+    #[test]
+    fn the_fixer_can_stamp_the_paperwork_without_a_fight() {
+        let mut game = Game::new(test_map(), Player::new(10, 10));
+        game.errand = Errand::Accepted;
+        game.wallet.earn(street_stake(1));
+        game.state = State::Accosted {
+            kind: Stranger::Fixer,
+            risk: true,
+        };
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.errand, Errand::Done);
+        assert_eq!(game.energy, DAILY_ENERGY);
+    }
+
+    #[test]
+    fn someone_waits_on_the_street_after_the_first_night() {
+        let mut game = game_next_to_neighbor();
+        assert_eq!(game.passerby, None);
+        sleep_one_night(&mut game);
+        assert!(game.passerby.is_some());
     }
 
     #[test]

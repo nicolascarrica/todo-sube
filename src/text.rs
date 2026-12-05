@@ -5,6 +5,7 @@ use crate::economy::Ending;
 use crate::errand::Task;
 use crate::game::Hint;
 use crate::quiniela::Choice;
+use crate::street::{Deal, Stranger};
 use crate::tile::Place;
 use crate::vehicle::{Price, Vehicle};
 
@@ -103,6 +104,34 @@ pub fn neighbor_pays(pesos: u64) -> String {
     format!("¡Un genio!\nAcá tenés ${pesos}.")
 }
 pub const NEIGHBOR_THANKS: &str = "Por ahora nada más.\nPasá en un par de días.";
+
+// People on the street
+pub const NOTHING_TO_STEAL: &str = "Te revisó los bolsillos.\nTe tuvo lástima y se fue.";
+pub fn accosted(kind: Stranger, stake: u64, risk: bool) -> String {
+    let stake = thousands(stake);
+    let (pitch, safe, risky) = match kind {
+        Stranger::CryptoSeller => (
+            format!("\"¡Triplicá ${stake} ya!\""),
+            "No, gracias",
+            "Invertir",
+        ),
+        Stranger::Fixer => (format!("\"Te sello todo: ${stake}\""), "Paso", "Pagarle"),
+        Stranger::Snatcher => ("\"Dame algo, amigo...\"".to_owned(), "Darle algo", "Rajar"),
+    };
+    let option = if risk { risky } else { safe };
+    format!("{pitch}\n> {option}\nFlechas: cambiar. Z: ok")
+}
+pub fn street_deal(deal: Deal) -> String {
+    match deal {
+        Deal::Ignored => String::new(),
+        Deal::TooPoor => "No te alcanza ni para\nque te estafen.".to_owned(),
+        Deal::Profit(gain) => format!("¡Increíble, pagó!\nGanaste ${}.", thousands(gain)),
+        Deal::Scammed(lost) => format!("Se esfumó con tus\n${}.", thousands(lost)),
+        Deal::Stamped(_) => "¡Cumplió! Trámite sellado.\nCobrale a la vecina.".to_owned(),
+        Deal::Escaped => "¡Rajaste a tiempo!\nNi te vio el polvo.".to_owned(),
+        Deal::Robbed(lost) => format!("Chau ${}.\nLos dólares, ni los vio.", thousands(lost)),
+    }
+}
 
 // Real estate office and endings
 pub const REALTY_TOO_POOR: &str = "\"La casa sale US$150.\nVolvé con los billetes.\"";

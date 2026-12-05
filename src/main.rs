@@ -13,6 +13,7 @@ mod map;
 mod player;
 mod quiniela;
 mod render;
+mod street;
 mod text;
 mod tile;
 mod ui;
@@ -112,6 +113,9 @@ async fn main() {
             if is_key_pressed(KeyCode::F3) {
                 game.cheat_energy();
             }
+            if is_key_pressed(KeyCode::F4) {
+                game.cheat_stranger();
+            }
         }
 
         // 1. Draw the world onto the canvas, in game pixels, following the player.
@@ -159,6 +163,11 @@ async fn main() {
             }
             State::BetResult { prize } => ui::draw_dialog(&text::bet_result(prize)),
             State::Caught { fine } => ui::draw_dialog(&text::caught(fine)),
+            State::Accosted { kind, risk } => {
+                let stake = economy::street_stake(game.day);
+                ui::draw_dialog(&text::accosted(kind, stake, risk));
+            }
+            State::StreetDeal(deal) => ui::draw_dialog(&text::street_deal(deal)),
             State::Exchanging { buy } => {
                 let rate = game.dollar_rate;
                 let (dollars, _) = economy::buy_dollars(game.wallet.balance(), rate);

@@ -9,6 +9,7 @@ use crate::encounter::{Action, Encounter, Phase, MAX_PAPERWORK, MAX_PATIENCE};
 use crate::game::{Follower, Game, CHANGER, NEIGHBOR};
 use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
+use crate::street::{Passerby, Stranger};
 use crate::text;
 use crate::tile::{Facade, Prop, Tile};
 use crate::ui::{self, CANVAS_SCALE};
@@ -73,6 +74,12 @@ const PLAYER_UP: usize = 25;
 const PLAYER_RIGHT: usize = 26;
 const CLERK: usize = 240;
 const NEIGHBOR_SPRITE: usize = 105;
+// People on the street: a sprite and a tint that sets them apart from the neighbors.
+const SELLER_SPRITE: usize = 429;
+const FIXER_SPRITE: usize = 267;
+const SNATCHER_SPRITE: usize = 348;
+const SELLER_TINT: Color = Color::new(1.0, 0.85, 0.35, 1.0);
+const SNATCHER_TINT: Color = Color::new(0.50, 0.50, 0.62, 1.0);
 
 /// How many animation steps the water advances per second.
 const WAVE_STEPS_PER_SECOND: f64 = 2.0;
@@ -250,6 +257,10 @@ impl TileSheet {
 
     /// Like `draw`, but `scale` times bigger.
     fn draw_scaled(&self, index: usize, x: f32, y: f32, scale: f32) {
+        self.draw_tinted(index, x, y, scale, WHITE); // White means "no tint".
+    }
+
+    fn draw_tinted(&self, index: usize, x: f32, y: f32, scale: f32, tint: Color) {
         let column = (index % SHEET_COLUMNS) as f32;
         let row = (index / SHEET_COLUMNS) as f32;
         let source = Rect::new(column * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
@@ -257,7 +268,7 @@ impl TileSheet {
             &self.texture,
             x,
             y,
-            WHITE, // White means "no tint".
+            tint,
             DrawTextureParams {
                 source: Some(source),
                 dest_size: Some(vec2(TILE_SIZE * scale, TILE_SIZE * scale)),
@@ -287,6 +298,9 @@ impl TileSheet {
             if row == NEIGHBOR.1 {
                 self.draw_person(NEIGHBOR_SPRITE, NEIGHBOR);
             }
+            if let Some(passerby) = game.passerby.filter(|passerby| passerby.at.1 == row) {
+                self.draw_passerby(passerby);
+            }
             if game.changer_open && row == CHANGER.1 {
                 self.draw_person(CHANGER_SPRITE, CHANGER);
             }
@@ -313,6 +327,22 @@ impl TileSheet {
         }
 
         draw_signs(map);
+        if let Some(passerby) = game.passerby {
+            let (column, row) = passerby.at;
+            let x = column as f32 * TILE_SIZE + 3.0;
+            ui::tag("!", x, row as f32 * TILE_SIZE - 11.0);
+        }
+    }
+
+    fn draw_passerby(&self, passerby: Passerby) {
+        let (sprite, tint) = match passerby.kind {
+            Stranger::CryptoSeller => (SELLER_SPRITE, SELLER_TINT),
+            Stranger::Fixer => (FIXER_SPRITE, WHITE),
+            Stranger::Snatcher => (SNATCHER_SPRITE, SNATCHER_TINT),
+        };
+        let (column, row) = passerby.at;
+        let x = column as f32 * TILE_SIZE;
+        self.draw_tinted(sprite, x, row as f32 * TILE_SIZE, 1.0, tint);
     }
 
     /// Draws the flat part of a cell. The map is needed because edges depend on the

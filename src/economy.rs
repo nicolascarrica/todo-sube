@@ -35,6 +35,7 @@ const FAME_BONUS: f64 = 0.05;
 const MAX_FAME: u32 = 10;
 /// An errand without a fight pays this share of the paperwork one.
 const SIMPLE_ERRAND_SHARE: f64 = 0.6;
+const FIRST_STREET_STAKE: f64 = 5000.0;
 /// The goal: what the house costs, in US dollars. It does not inflate.
 pub const HOUSE_PRICE_DOLLARS: u64 = 150;
 
@@ -81,6 +82,11 @@ pub fn errand_pay(day: u32, completed: u32) -> u64 {
 /// Errands without a fight pay less than the paperwork.
 pub fn simple_errand_pay(day: u32, completed: u32) -> u64 {
     (errand_pay(day, completed) as f64 * SIMPLE_ERRAND_SHARE).round() as u64
+}
+
+/// What the people on the street ask for.
+pub fn street_stake(day: u32) -> u64 {
+    (FIRST_STREET_STAKE * price_index(day)).round() as u64
 }
 
 /// Flyers only follow inflation: nobody gets famous handing them out.
