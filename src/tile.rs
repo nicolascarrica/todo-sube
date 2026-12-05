@@ -13,6 +13,9 @@ pub enum Facade {
     Quiniela,
     Realty,
     Market,
+    Ph,
+    Duplex,
+    Cottage,
 }
 
 /// The places the player can go into.
@@ -36,6 +39,10 @@ pub enum Place {
     Realty,
     /// The supermarket.
     Market,
+    /// Homes in the south of town, where some dogs live.
+    Ph,
+    Duplex,
+    Cottage,
 }
 
 impl Place {
@@ -54,6 +61,9 @@ impl Place {
             Place::Quiniela => Facade::Quiniela,
             Place::Realty => Facade::Realty,
             Place::Market => Facade::Market,
+            Place::Ph => Facade::Ph,
+            Place::Duplex => Facade::Duplex,
+            Place::Cottage => Facade::Cottage,
         }
     }
 }

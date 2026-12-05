@@ -136,7 +136,7 @@ const TRAIL_LENGTH: usize = 4;
 /// A dog walking behind the player, ready to be drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Follower {
-    /// Index into `dogs::OWNERS`, so each dog keeps its own color.
+    /// Which dog of the walk, so each one keeps its own color.
     pub dog: usize,
     /// In tiles, fractional while moving.
     pub position: (f32, f32),
@@ -546,6 +546,8 @@ impl Game {
             Place::Quiniela => return self.visit_quiniela(),
             Place::Chalet if self.pick_up_dog(place) => return,
             Place::Chalet => (text::CHALET, Then::Walk),
+            Place::Ph | Place::Duplex | Place::Cottage if self.pick_up_dog(place) => return,
+            Place::Ph | Place::Duplex | Place::Cottage => (text::NOBODY_HOME, Then::Walk),
             Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
             Place::Bank if self.do_errand_at(place) => return,
             Place::Bank if self.pick_up_dog(place) => return,
@@ -1386,7 +1388,7 @@ mod tests {
         let mut game = game_next_to_neighbor();
         game.arrive_at(Place::Vet);
         assert_eq!(game.energy, DAILY_ENERGY - 1);
-        for owner in [Place::Chalet, Place::Building, Place::Bank] {
+        for owner in DogWalk::new(0).owners() {
             game.arrive_at(owner);
         }
         let walk = game.dogs.as_mut().expect("the walk is on");

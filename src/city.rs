@@ -29,7 +29,7 @@ const HANGOUTS: [(usize, usize); 10] = [
     (6, 18),
     (29, 16),
     (40, 2),
-    (38, 22),
+    (33, 19),
 ];
 const CARS: [Prop; 5] = [
     Prop::YellowCar,

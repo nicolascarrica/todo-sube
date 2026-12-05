@@ -20,7 +20,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Hand out flyers for the kiosk: safer than paperwork, but it pays less.
 - Turn your pesos into dollars at the bank before inflation eats them. The dollar goes up and down every day.
 - Do both jobs once and the east side of town opens, with a pizzeria: ride the delivery before the pizza goes cold.
-- Walk dogs for the vet: pick up three, who follow you around, and fetch the one that runs away.
+- Walk dogs for the vet: pick up three from different homes each time, let them follow you around, and fetch the one that runs away.
 - Do the pizza and the dog walk once and a shady job appears: changing money on the street. The more deals, the bigger the pot and the risk of an inspector.
 - Buy a bike and then a motorbike (in pesos), and finally a car (in dollars) at the vehicle shop, one per level. They make you faster and give pizzas more time.
 - Save US$150 and buy your house at the real estate office. The ending depends on how many days it took.

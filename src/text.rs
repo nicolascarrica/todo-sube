@@ -54,10 +54,13 @@ pub fn hint(hint: Hint) -> String {
 
 /// Where to look for the runaway dog, matching `dogs::HIDEOUTS`.
 fn hideout(at: (usize, usize)) -> &'static str {
-    match at.0 {
-        0..=11 => "Perro suelto: plaza oeste",
-        12..=26 => "Perro suelto: por los DEPTOS",
-        _ => "Perro suelto: plaza este",
+    match at {
+        (4, 14) => "Perro suelto: plaza oeste",
+        (43, 14) => "Perro suelto: plaza este",
+        (14, 22) => "Perro suelto: por el SÚPER",
+        (30, 1) => "Perro suelto: al norte",
+        (44, 22) => "Perro suelto: al sudeste",
+        _ => "Perro suelto: por los DEPTOS",
     }
 }
 
@@ -76,6 +79,9 @@ pub fn sign(place: Place) -> &'static str {
         Place::Quiniela => "QUINIELA",
         Place::Realty => "INMOBILIARIA",
         Place::Market => "SÚPER",
+        Place::Ph => "PH",
+        Place::Duplex => "DÚPLEX",
+        Place::Cottage => "CASITA",
     }
 }
 
@@ -267,7 +273,8 @@ pub const PIZZA_ORDER: &str = "\"¡Volá en la bici!\nQue no llegue fría.\"";
 pub const PIZZA_HURRY: &str = "\"¿Todavía acá?\nSe enfría.\"";
 pub const PIZZA_TIRED: &str = "\"Así de cansado no te\ndoy la bici.\"";
 pub const PIZZA_COLD: &str = "La pizza llegó a\ntemperatura ambiente.\nNo te la pagan.";
-pub const VET_OFFER: &str = "\"Buscá tres perros:\nchalet, deptos y banco.\"";
+pub const VET_OFFER: &str = "\"Buscá tres perros.\nAbajo te digo dónde.\"";
+pub const NOBODY_HOME: &str = "Tocás timbre. Ladran,\npero no abre nadie.";
 pub const VET_WAITING: &str = "\"Me faltan perros.\nLos quiero a los tres.\"";
 pub const VET_TIRED: &str = "\"Con ese cansancio te\npasean ellos a vos.\"";
 pub const VET_NO_PIZZA: &str = "\"¿Con una pizza encima?\nNi loco.\"";
@@ -399,6 +406,14 @@ mod tests {
             assert!(message.contains(&price), "{message}");
         }
         assert!(hint(Hint::BuyHouse).contains(&price));
+    }
+
+    #[test]
+    fn every_hideout_is_described_differently() {
+        let mut clues: Vec<_> = crate::dogs::HIDEOUTS.map(hideout).to_vec();
+        clues.sort_unstable();
+        clues.dedup();
+        assert_eq!(clues.len(), crate::dogs::HIDEOUTS.len());
     }
 
     #[test]

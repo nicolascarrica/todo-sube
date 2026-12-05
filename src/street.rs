@@ -75,7 +75,7 @@ pub enum Deal {
 }
 
 /// Percent chance that the investment actually pays.
-const CRYPTO_ODDS: u32 = 20;
+const CRYPTO_ODDS: u32 = 35;
 const CRYPTO_MULTIPLIER: u64 = 3;
 /// Percent chance that the fixer delivers.
 const FIXER_ODDS: u32 = 70;
@@ -153,17 +153,14 @@ mod tests {
     }
 
     #[test]
-    fn the_investment_is_a_bad_bet_on_average() {
-        let stake = 100;
-        let back: u64 = (0..100)
-            .map(
-                |roll| match settle(Stranger::CryptoSeller, true, roll, stake, stake, false) {
-                    Deal::Profit(gain) => stake + gain,
-                    _ => 0,
-                },
-            )
-            .sum();
-        assert!(back < stake * 100);
+    fn the_investment_pays_sometimes_but_loses_more_often() {
+        let wins = (0..100)
+            .filter(|&roll| {
+                let deal = settle(Stranger::CryptoSeller, true, roll, 100, 100, false);
+                deal == Deal::Profit(200)
+            })
+            .count();
+        assert!((30..50).contains(&wins), "{wins}");
     }
 
     #[test]

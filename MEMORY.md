@@ -96,6 +96,10 @@ All of that was added on 2026-12-05 and is **waiting for his playtest**: rotatin
 
 Debug keys: F1 level, F2 money, F3 energy, F4 stranger ahead, F5 phone call.
 
+Playtest feedback (2026-12-05), fixed: dogs now come from three of five homes that rotate (never the bank; new PH, DÚPLEX and CASITA in the south east), six runaway hideouts, crypto seller pays 35% (x3).
+
+**Open, asked to Nicolas:** what happens after buying the house (today: the sign, then free play with no new goal).
+
 Next:
 1. Tune balance from his next playthrough (ending days, street odds, call pay).
 2. Crisis stages (currency controls, hyperinflation); yerba at the kiosk; encounter juice.

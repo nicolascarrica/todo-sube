@@ -17,9 +17,11 @@ pub type Map = [[Tile; MAP_COLS]; MAP_ROWS];
 /// walls: `1` house  `2` kiosk  `3` office  `4` bank  `5` apartments
 ///        `6` pizzeria  `7` vet  `8` chalet
 ///        `9` vehicle agency  `0` betting shop  `R` real estate office  `S` supermarket
+///        `F` PH  `D` duplex  `G` cottage
 /// doors: `H` home  `K` kiosk  `V` paperwork window  `B` bank
 ///        `E` apartment building  `P` pizzeria  `Q` vet  `C` chalet  `A` agency  `L` betting shop
 ///        `I` real estate office  `M` supermarket
+///        `J` PH  `N` duplex  `O` cottage
 /// `l` lamp  `b` bench  `t` bin  `s` bus stop  `c` yellow car  `r` red car
 /// `i` traffic light  `m` mailbox  `h` hydrant  `x` crate  `f` fence
 /// `p` `q` people
@@ -43,9 +45,9 @@ const TOWN: [&str; MAP_ROWS] = [
     "T........ZZZ............ZZZ.......ZZZ...b....T",
     "T=======z======c=======z=======r=====z=======T",
     "T..T.....=:=...l........=:=...T...=:=.....l..T",
-    "TTRRRRRR.=:=.SSSSSSS....=:=..T....=:=..T.....T",
-    "TTRRRRRR.=:=.SSSSSSS.T..=:=....T..=:=.....T..T",
-    "TTRRIRRR.=:=.SSSMSSS..T.=:=..T....=:=...T....T",
+    "TTRRRRRR.=:=.SSSSSSS....=:=..FFF..=:=DDD.GGG.T",
+    "TTRRRRRR.=:=.SSSSSSS.T..=:=..FFF..=:=DDD.GGG.T",
+    "TTRRIRRR.=:=.SSSMSSS..T.=:=..FJF..=:=DNDTGOG.T",
     "T.b......=:=.......t.x..=:=.....b.=:=......b.T",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 ];
@@ -103,11 +105,17 @@ fn tile_for(symbol: char) -> Tile {
         '0' => Tile::Wall(Facade::Quiniela),
         'R' => Tile::Wall(Facade::Realty),
         'S' => Tile::Wall(Facade::Market),
+        'F' => Tile::Wall(Facade::Ph),
+        'D' => Tile::Wall(Facade::Duplex),
+        'G' => Tile::Wall(Facade::Cottage),
         'H' => Tile::Door(Place::Home),
         'A' => Tile::Door(Place::Agency),
         'L' => Tile::Door(Place::Quiniela),
         'I' => Tile::Door(Place::Realty),
         'M' => Tile::Door(Place::Market),
+        'J' => Tile::Door(Place::Ph),
+        'N' => Tile::Door(Place::Duplex),
+        'O' => Tile::Door(Place::Cottage),
         'K' => Tile::Door(Place::Kiosk),
         'V' => Tile::Door(Place::PaperworkWindow),
         'B' => Tile::Door(Place::Bank),

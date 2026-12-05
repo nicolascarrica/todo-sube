@@ -226,6 +226,36 @@ fn look(facade: Facade) -> Look {
             awning: true,
             vent: false,
         },
+        Facade::Ph => Look {
+            roof: GRAY_ROOF,
+            wall: RED_WALL,
+            floors: 1,
+            door: 282,
+            window: Window::One(363),
+            upper_window: 336,
+            awning: false,
+            vent: true,
+        },
+        Facade::Duplex => Look {
+            roof: TAN_ROOF,
+            wall: ORANGE_WALL,
+            floors: 2,
+            door: 283,
+            window: Window::One(444),
+            upper_window: 445,
+            awning: false,
+            vent: false,
+        },
+        Facade::Cottage => Look {
+            roof: TAN_ROOF,
+            wall: ORANGE_WALL,
+            floors: 1,
+            door: 284,
+            window: Window::One(391),
+            upper_window: 445,
+            awning: false,
+            vent: false,
+        },
         Facade::Chalet => Look {
             roof: TAN_ROOF,
             wall: RED_WALL,
@@ -675,7 +705,7 @@ const DOG_SITTING_FRAMES: usize = 4;
 const DOG_RUNNING_FRAMES_PER_SECOND: f64 = 12.0;
 const DOG_SITTING_FRAMES_PER_SECOND: f64 = 6.0;
 
-/// The dogs. Each color has its own sheet, in the order of `dogs::OWNERS`.
+/// The dogs. Each color has its own sheet, in the order the walk picks them up.
 pub struct DogSheet {
     colors: [Texture2D; 3],
 }
