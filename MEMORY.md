@@ -48,6 +48,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 - **2026-12-04** — Next missions (Nicolas): bike delivery for a pizzeria (limited steps before it gets cold) and dog walking for a vet (collect dogs, sometimes one escapes). They appear when the map grows, after the player completes the first two missions (errand and flyers). Rejected: queueing for a retiree. He also wants more things in the city, and the game must explain what to do.
 
+- **2026-12-05** — Requested by Nicolas: a shady high-paying job (street dollar changer, "arbolito", preferred over selling substances because of portal ratings; risk of an inspector); buyable bike / motorbike / car that make everything faster, each appearing at a different level; a richer map like `assets/Sample.png` (Kenney's example town).
+
 ## Tech
 
 - Rust stable + `macroquad`. Desktop (Windows) for dev, WebAssembly for release.
@@ -56,6 +58,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 ## Assets and licenses
 
 - `assets/`: "RPG Urban Pack" 1.0 by Kenney (www.kenney.nl), CC0 (see `assets/License.txt`). Commercial use allowed, credit optional. Added 2026-12-03.
+
+- `assets/dog/`: "Dog Spritesheets" by Jason of GDN, CC0 (https://opengameart.org/content/dog-spritesheets; license text pasted by Nicolas 2026-12-05). Commercial use allowed. Brown, black, white; 96×80, 16×16 frames; row 3 is sitting.
 
 ## Current status
 
@@ -68,14 +72,14 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 - Protagonist choice (boy / girl / selectable) undecided.
 - Nicolas usually asks the agent to write the code and explain it. Interview practice pending: why randomness is passed into `act`, why logic is testable (no macroquad dependency), why `Action::ALL` is not checked by the compiler.
 
-## Next steps
+## Next steps (one at a time, in this order unless he says otherwise)
 
-1. Done: daily dollar swing; intro pages and bottom hint line.
-2. Done (played, works; no feedback yet on step limits): east side (46 columns, hidden by trees until errand + flyers are done once) and pizza delivery (`delivery.rs`, step limit, faster movement, $6000 on day 1; no bike sprite yet).
-3. Done (played, "ok, some things to improve"): dog walking (`dogs.rs`, runaway dog sits still in a hideout, $8000 on day 1, drawn with rectangles) and debug keys F1 open town, F2 money, F3 energy (he was tired of replaying to test).
+1. Done: dog sprite.
+2. Richer map, closer to `assets/Sample.png`: facades with several floors, awnings, traffic lights, fences, more people.
+3. Levels, then the arbolito job, then buyable vehicles (one per level).
 4. Buy the house with US$100 and show the ending (the intro already promises it). Re-tune ending days.
 5. Crisis events; kiosk sells yerba (3 sips per packet, about US$1).
-6. Tune encounter balance; juice (animated bars, shake, transition). Interiors, more neighbors.
+6. Tune encounter balance; juice (animated bars, shake, transition). Interiors.
 
 ## Open questions
 

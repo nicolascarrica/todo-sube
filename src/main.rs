@@ -19,7 +19,7 @@ use game::{Game, Job, State, NEIGHBOR, START};
 use macroquad::prelude::*;
 use macroquad::rand;
 use player::{Direction, Player};
-use render::{TileSheet, GAME_HEIGHT, GAME_WIDTH};
+use render::{DogSheet, TileSheet, GAME_HEIGHT, GAME_WIDTH};
 
 /// How many times bigger than the virtual screen the window starts.
 const INITIAL_SCALE: f32 = 4.0;
@@ -69,6 +69,7 @@ async fn main() {
     game.start_intro();
     render::preload_letters();
     let sheet = TileSheet::load();
+    let dog_sheet = DogSheet::load();
     rand::srand(macroquad::miniquad::date::now() as u64);
 
     // Off-screen canvas where the whole game is drawn at its real, small size.
@@ -115,7 +116,7 @@ async fn main() {
             get_time(),
         );
         if let Some(at) = game.dogs.and_then(|walk| walk.loose) {
-            render::draw_dog(at);
+            dog_sheet.draw(at, get_time());
         }
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.

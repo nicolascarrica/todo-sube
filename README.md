@@ -79,3 +79,5 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 ## Credits
 
 Art: [RPG Urban Pack](https://kenney.nl/assets/rpg-urban-pack) by [Kenney](https://www.kenney.nl), released under CC0.
+
+Dog: [Dog Spritesheets](https://opengameart.org/content/dog-spritesheets) by Jason of GDN, released under CC0.

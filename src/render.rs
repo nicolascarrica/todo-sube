@@ -310,15 +310,44 @@ pub fn preload_letters() {
     get_default_font().populate_font_cache(&letters, TEXT_SIZE);
 }
 
-/// Draws a small sitting dog on a tile, in world pixels. The art pack has none.
-pub fn draw_dog((column, row): (usize, usize)) {
-    const FUR: Color = Color::new(0.55, 0.35, 0.2, 1.0);
-    let (x, y) = (column as f32 * TILE_SIZE, row as f32 * TILE_SIZE);
-    draw_rectangle(x + 4.0, y + 8.0, 8.0, 6.0, FUR); // Body.
-    draw_rectangle(x + 8.0, y + 3.0, 6.0, 6.0, FUR); // Head.
-    draw_rectangle(x + 8.0, y + 1.0, 2.0, 3.0, DIALOG_BORDER); // Ear.
-    draw_rectangle(x + 12.0, y + 5.0, 1.0, 1.0, DIALOG_BORDER); // Eye.
-    draw_rectangle(x + 2.0, y + 7.0, 2.0, 4.0, FUR); // Tail.
+/// The row of the dog sheet where it sits wagging its tail.
+const DOG_SITTING_ROW: usize = 2;
+const DOG_SITTING_FRAMES: usize = 4;
+const DOG_FRAMES_PER_SECOND: f64 = 6.0;
+
+/// The runaway dog. It has its own sheet of 16x16 frames.
+pub struct DogSheet {
+    texture: Texture2D,
+}
+
+impl DogSheet {
+    pub fn load() -> Self {
+        let bytes = include_bytes!("../assets/dog/spritesheet_brown.png");
+        let texture = Texture2D::from_file_with_format(bytes, None);
+        texture.set_filter(FilterMode::Nearest);
+        DogSheet { texture }
+    }
+
+    /// Draws the sitting dog on a tile, in world pixels. `time` drives the tail.
+    pub fn draw(&self, (column, row): (usize, usize), time: f64) {
+        let frame = (time * DOG_FRAMES_PER_SECOND) as usize % DOG_SITTING_FRAMES;
+        let source = Rect::new(
+            frame as f32 * TILE_SIZE,
+            DOG_SITTING_ROW as f32 * TILE_SIZE,
+            TILE_SIZE,
+            TILE_SIZE,
+        );
+        draw_texture_ex(
+            &self.texture,
+            column as f32 * TILE_SIZE,
+            row as f32 * TILE_SIZE,
+            WHITE,
+            DrawTextureParams {
+                source: Some(source),
+                ..Default::default()
+            },
+        );
+    }
 }
 
 /// Shows what to do next in a strip along the bottom of the screen.
