@@ -3,6 +3,7 @@
 
 use crate::game::Hint;
 use crate::tile::Place;
+use crate::vehicle::{Price, Vehicle};
 
 /// The opening pages.
 pub const INTRO: [&str; 3] = [
@@ -61,6 +62,7 @@ pub fn sign(place: Place) -> &'static str {
         Place::Pizzeria => "PIZZERÍA",
         Place::Vet => "VETERINARIA",
         Place::Chalet => "CHALET",
+        Place::Agency => "AGENCIA",
     }
 }
 
@@ -72,6 +74,32 @@ pub fn neighbor_pays(pesos: u64) -> String {
     format!("¡Un genio!\nAcá tenés ${pesos}.")
 }
 pub const NEIGHBOR_THANKS: &str = "Hoy no tengo más nada.\nPasá mañana, corazón.";
+
+// Vehicle agency
+pub const AGENCY_LOCKED: &str = "Agencia. \"El próximo\nmodelo todavía no llegó.\"";
+pub const AGENCY_NOTHING_LEFT: &str = "\"Ya tenés auto. Ahora\nsufrí con la nafta.\"";
+pub const AGENCY_TOO_POOR: &str = "\"No te alcanza, maestro.\"";
+/// The agency's offer, with a mark on the highlighted answer.
+pub fn offer(vehicle: Vehicle, price: Price, buy: bool) -> String {
+    let (no, yes) = if buy { (" ", ">") } else { (">", " ") };
+    let name = match vehicle {
+        Vehicle::Bike => "Bici",
+        Vehicle::Moto => "Moto",
+        Vehicle::Car => "Auto",
+    };
+    let price = match price {
+        Price::Pesos(pesos) => format!("${pesos}"),
+        Price::Dollars(dollars) => format!("US${dollars}"),
+    };
+    format!("{name}: {price}. ¿Llevás?\n{no} No\n{yes} Sí")
+}
+pub fn bought(vehicle: Vehicle) -> &'static str {
+    match vehicle {
+        Vehicle::Bike => "¡Bici nueva! Atala bien.",
+        Vehicle::Moto => "¡Moto! Ponete el casco.",
+        Vehicle::Car => "¡Auto propio! Chau\ncolectivo.",
+    }
+}
 
 // Mate
 pub const MATE_GOOD: &str = "Un mate. Revivís.\n+1 de energía.";

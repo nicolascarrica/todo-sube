@@ -14,6 +14,7 @@ mod player;
 mod render;
 mod text;
 mod tile;
+mod vehicle;
 mod wallet;
 
 use game::{Game, Job, State, START};
@@ -97,16 +98,13 @@ async fn main() {
         #[cfg(debug_assertions)]
         {
             if is_key_pressed(KeyCode::F1) {
-                game.cheat_open_town();
+                game.cheat_next_level();
             }
             if is_key_pressed(KeyCode::F2) {
                 game.cheat_money();
             }
             if is_key_pressed(KeyCode::F3) {
                 game.cheat_energy();
-            }
-            if is_key_pressed(KeyCode::F4) {
-                game.cheat_open_changer();
             }
         }
 
@@ -138,6 +136,9 @@ async fn main() {
             }
             State::Hustling(shift) => {
                 render::draw_dialog(&text::shift(shift.pot, shift.risk(), shift.offering));
+            }
+            State::Shopping { vehicle, buy } => {
+                render::draw_dialog(&text::offer(vehicle, vehicle.price(game.day), buy));
             }
             State::Caught { fine } => render::draw_dialog(&text::caught(fine)),
             State::Exchanging { buy } => {

@@ -50,6 +50,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 - **2026-12-05** — Requested by Nicolas: a shady high-paying job (street dollar changer, "arbolito", preferred over selling substances because of portal ratings; risk of an inspector); buyable bike / motorbike / car that make everything faster, each appearing at a different level; a richer map like `assets/Sample.png` (Kenney's example town).
 
+- **2026-12-05** — Vehicles (Nicolas): bike and motorbike paid in pesos ("normal in the country"), car in dollars. F1 must advance one level per press.
+
 ## Tech
 
 - Rust stable + `macroquad`. Desktop (Windows) for dev, WebAssembly for release.
@@ -76,7 +78,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 1. Done: dog sprite.
 2. Dogs following: done. City rebuilt (done, he says it looks better): per-building styles (`render::look`: roof, wall, floors, door, windows, awning), cross streets, curbs, traffic lights, fences, people (static props). He rejected the first try because buildings looked all alike; he wants it to feel like a real city. `docs/` screenshots are outdated.
-3. Done (risk feels fine to him): mate (key M, +1 energy, twice a day, never above 2) and level 3 arbolito (`arbolito.rs`; appears near the bank after one pizza and one dog walk; push-your-luck, risk 10% +12 per deal, inspector takes the pot and 1/4 of pesos; F4 shortcut). Next: buyable bike / motorbike / car, one per level.
+3. Done (risk feels fine to him): mate (key M, +1 energy, twice a day, never above 2) and level 3 arbolito (`arbolito.rs`; appears near the bank after one pizza and one dog walk; push-your-luck, risk 10% +12 per deal, inspector takes the pot and 1/4 of pesos; F4 shortcut). 
+3a. Done: agency west of the plaza (`vehicle.rs`): bike $7500 (level 1), motorbike $22500 (level 2), car US$40 (level 3); faster steps (not while walking dogs), +4/8/12 pizza steps; only the car has art. Shortcuts: F1 next level, F2 pesos + US$50, F3 energy.
 4. Buy the house with US$100 and show the ending (the intro already promises it). Re-tune ending days.
 5. Crisis events; kiosk sells yerba (3 sips per packet, about US$1).
 6. Tune encounter balance; juice (animated bars, shake, transition). Interiors.

@@ -9,6 +9,7 @@ pub enum Facade {
     Pizzeria,
     Vet,
     Chalet,
+    Agency,
 }
 
 /// The places the player can go into.
@@ -24,6 +25,8 @@ pub enum Place {
     Vet,
     /// A house in the new part of town.
     Chalet,
+    /// Where vehicles are sold.
+    Agency,
 }
 
 impl Place {
@@ -38,6 +41,7 @@ impl Place {
             Place::Pizzeria => Facade::Pizzeria,
             Place::Vet => Facade::Vet,
             Place::Chalet => Facade::Chalet,
+            Place::Agency => Facade::Agency,
         }
     }
 }

@@ -12,6 +12,7 @@ use crate::map::{town, Map};
 use crate::player::{Direction, Player};
 use crate::text;
 use crate::tile::{Place, Tile};
+use crate::vehicle::{Price, Vehicle};
 use crate::wallet::Wallet;
 
 /// What happens when a dialog is closed.
@@ -71,6 +72,8 @@ pub enum State {
     Hustling(Shift),
     /// The inspector showed up and took a fine.
     Caught { fine: u64 },
+    /// The agency offers a vehicle. `buy` is the highlighted answer.
+    Shopping { vehicle: Vehicle, buy: bool },
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -143,6 +146,8 @@ pub struct Game {
     walks_paid: u32,
     /// Whether the street corner job is available.
     pub changer_open: bool,
+    /// The best vehicle owned.
+    pub vehicle: Option<Vehicle>,
     /// Starts at 1 and advances only by sleeping.
     pub day: u32,
     errands_completed: u32,
@@ -176,6 +181,7 @@ impl Game {
             deliveries_paid: 0,
             walks_paid: 0,
             changer_open: false,
+            vehicle: None,
             day: 1,
             errands_completed: 0,
             wallet: Wallet::new(),
@@ -230,6 +236,7 @@ impl Game {
             State::Walking => {}
             State::Intro { .. }
             | State::Hustling(_)
+            | State::Shopping { .. }
             | State::Caught { .. }
             | State::Reading { .. }
             | State::Payment { .. }
@@ -258,14 +265,40 @@ impl Game {
         }
     }
 
+    /// How far into the game the player is, from 1 to 3.
+    pub fn level(&self) -> u32 {
+        if self.changer_open {
+            3
+        } else if self.expanded {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// Whether the player is shown in their car. Dogs are walked on foot.
+    pub fn is_driving(&self) -> bool {
+        self.vehicle == Some(Vehicle::Car) && self.dogs.is_none()
+    }
+
+    /// Time to cross one tile with whatever the player is using.
+    fn step_seconds(&self) -> f32 {
+        if self.dogs.is_some() {
+            return STEP_SECONDS;
+        }
+        let own = self.vehicle.map_or(STEP_SECONDS, Vehicle::step_seconds);
+        match self.delivery {
+            Some(_) => own.min(RIDING_STEP_SECONDS), // The pizzeria lends a bike.
+            None => own,
+        }
+    }
+
     /// Advances time by `seconds`.
     pub fn update(&mut self, seconds: f32) {
+        // Read before borrowing the step, which needs `self` mutably.
+        let duration = self.step_seconds();
         let Some(step) = &mut self.step else {
             return;
-        };
-        let duration = match self.delivery {
-            Some(_) => RIDING_STEP_SECONDS,
-            None => STEP_SECONDS,
         };
         step.progress += seconds / duration;
         if step.progress < 1.0 {
@@ -308,6 +341,7 @@ impl Game {
             Place::Vet => return self.visit_vet(),
             Place::Kiosk => return self.visit_kiosk(),
             Place::Pizzeria => return self.visit_pizzeria(),
+            Place::Agency => return self.visit_agency(),
             Place::Chalet if self.pick_up_dog(place) => return,
             Place::Chalet => (text::CHALET, Then::Walk),
             Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
@@ -354,7 +388,8 @@ impl Game {
             text::PIZZA_TIRED
         } else {
             self.energy -= 1;
-            let order = Delivery::order(self.orders_taken);
+            let mut order = Delivery::order(self.orders_taken);
+            order.steps_left += self.vehicle.map_or(0, Vehicle::extra_pizza_steps);
             self.orders_taken += 1;
             self.delivery = Some(order);
             text::PIZZA_ORDER
@@ -401,28 +436,76 @@ impl Game {
         true
     }
 
-    /// Test shortcut: jump to the open town, rested, next to the new jobs.
+    /// Test shortcut: go up one level, rested and next to what it adds.
     #[cfg(debug_assertions)]
-    pub fn cheat_open_town(&mut self) {
-        self.expanded = true;
-        self.map = town();
-        self.player = Player::new(30, 5);
-        self.trail = [(30, 5); TRAIL_LENGTH];
+    pub fn cheat_next_level(&mut self) {
+        if self.expanded {
+            self.changer_open = true;
+            self.teleport((CHANGER.0 - 1, CHANGER.1));
+            self.player.facing = Direction::Right;
+        } else {
+            self.expanded = true;
+            self.map = town();
+            self.teleport((30, 5));
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    fn teleport(&mut self, (column, row): (usize, usize)) {
+        self.player = Player::new(column, row);
+        self.trail = [(column, row); TRAIL_LENGTH];
         self.step = None;
         self.energy = DAILY_ENERGY;
         self.state = State::Walking;
     }
 
-    /// Test shortcut: free pesos.
+    /// Test shortcut: free pesos and dollars.
     #[cfg(debug_assertions)]
     pub fn cheat_money(&mut self) {
         self.wallet.earn(100_000);
+        self.dollars += 50;
     }
 
     /// Test shortcut: full energy without sleeping.
     #[cfg(debug_assertions)]
     pub fn cheat_energy(&mut self) {
         self.energy = DAILY_ENERGY;
+    }
+
+    /// Offers the next vehicle, if the level and the money allow it.
+    fn visit_agency(&mut self) {
+        let Some(vehicle) = Vehicle::next(self.vehicle) else {
+            self.read(text::AGENCY_NOTHING_LEFT);
+            return;
+        };
+        if self.level() < vehicle.level() {
+            self.read(text::AGENCY_LOCKED);
+        } else {
+            // "No" starts highlighted, as at the bank.
+            self.state = State::Shopping {
+                vehicle,
+                buy: false,
+            };
+        }
+    }
+
+    fn buy(&mut self, vehicle: Vehicle) {
+        let paid = match vehicle.price(self.day) {
+            Price::Pesos(pesos) => self.wallet.spend(pesos),
+            Price::Dollars(dollars) => match self.dollars.checked_sub(dollars) {
+                Some(left) => {
+                    self.dollars = left;
+                    true
+                }
+                None => false,
+            },
+        };
+        if paid {
+            self.vehicle = Some(vehicle);
+            self.read(text::bought(vehicle));
+        } else {
+            self.read(text::AGENCY_TOO_POOR);
+        }
     }
 
     fn talk_to_changer(&mut self) {
@@ -473,17 +556,6 @@ impl Game {
             }
         };
         self.read(message);
-    }
-
-    /// Test shortcut: jump to the street corner job.
-    #[cfg(debug_assertions)]
-    pub fn cheat_open_changer(&mut self) {
-        self.cheat_open_town();
-        self.changer_open = true;
-        let (column, row) = (CHANGER.0 - 1, CHANGER.1);
-        self.player = Player::new(column, row);
-        self.player.facing = Direction::Right;
-        self.trail = [(column, row); TRAIL_LENGTH];
     }
 
     /// Opens the east side of town once the two first jobs have been done.
@@ -637,6 +709,7 @@ impl Game {
     pub fn navigate(&mut self, direction: Direction) {
         match &mut self.state {
             State::Hustling(shift) => shift.offering = !shift.offering,
+            State::Shopping { buy, .. } => *buy = !*buy,
             State::Intro { .. }
             | State::Caught { .. }
             | State::Walking
@@ -691,6 +764,11 @@ impl Game {
             }
             State::Exchanging { buy: true } => self.exchange(),
             State::Exchanging { buy: false } => self.state = State::Walking,
+            State::Shopping { vehicle, buy: true } => {
+                let vehicle = *vehicle;
+                self.buy(vehicle);
+            }
+            State::Shopping { buy: false, .. } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
                 Phase::Choosing => fight.act(Action::ALL[fight.cursor], rolls.0, rolls.1),
                 Phase::Report { .. } => match fight.result() {
@@ -1043,6 +1121,49 @@ mod tests {
         };
         game.confirm(NO_ROLLS);
         assert!(game.changer_open);
+    }
+
+    #[test]
+    fn a_bike_is_paid_in_pesos_and_makes_walking_faster() {
+        let mut game = game_next_to_neighbor();
+        game.wallet.earn(10_000);
+        game.arrive_at(Place::Agency);
+        game.navigate(Direction::Down);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.vehicle, Some(Vehicle::Bike));
+        assert_eq!(game.wallet.balance(), 2_500);
+        assert!(game.step_seconds() < STEP_SECONDS);
+    }
+
+    #[test]
+    fn the_moto_waits_for_the_second_level() {
+        let mut game = game_next_to_neighbor();
+        game.vehicle = Some(Vehicle::Bike);
+        game.arrive_at(Place::Agency);
+        assert!(matches!(game.state, State::Reading { .. }));
+    }
+
+    #[test]
+    fn the_car_is_paid_in_dollars() {
+        let mut game = game_next_to_neighbor();
+        game.vehicle = Some(Vehicle::Moto);
+        game.expanded = true;
+        game.changer_open = true;
+        game.dollars = 45;
+        game.arrive_at(Place::Agency);
+        game.navigate(Direction::Down);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.vehicle, Some(Vehicle::Car));
+        assert_eq!(game.dollars, 5);
+    }
+
+    #[test]
+    fn each_level_shortcut_goes_one_up() {
+        let mut game = game_next_to_neighbor();
+        for level in [2, 3, 3] {
+            game.cheat_next_level();
+            assert_eq!(game.level(), level);
+        }
     }
 
     #[test]

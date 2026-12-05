@@ -51,6 +51,10 @@ const FENCE: usize = 383;
 const WOMAN: usize = 348;
 const WORKER: usize = 186;
 const CHANGER_SPRITE: usize = 429;
+// The player's car: side view is two tiles wide, the others one. All two tall.
+const CAR_SIDE: usize = 474;
+const CAR_FRONT: usize = 476;
+const CAR_BACK: usize = 479;
 // Roofs: the top and bottom rows of a deep roof, and a one-row roof.
 // Each is the left tile of a row of three (left, middle, right).
 const TAN_ROOF: [usize; 3] = [81, 135, 138];
@@ -172,6 +176,16 @@ fn look(facade: Facade) -> Look {
             awning: false,
             vent: false,
         },
+        Facade::Agency => Look {
+            roof: TAN_ROOF,
+            wall: ORANGE_WALL,
+            floors: 1,
+            door: 255,
+            window: Window::Shop,
+            upper_window: 445,
+            awning: true,
+            vent: false,
+        },
         Facade::Chalet => Look {
             roof: TAN_ROOF,
             wall: RED_WALL,
@@ -255,7 +269,11 @@ impl TileSheet {
                 }
             }
             if row == player_row {
-                self.draw_player(game.player.facing, position, game.walk_frame());
+                if game.is_driving() {
+                    self.draw_car(game.player.facing, position);
+                } else {
+                    self.draw_player(game.player.facing, position, game.walk_frame());
+                }
             }
         }
 
@@ -432,6 +450,44 @@ impl TileSheet {
         let x = (position.0 * TILE_SIZE).round();
         let y = (position.1 * TILE_SIZE).round();
         self.draw(index, x, y);
+    }
+
+    /// Draws the player inside their car.
+    fn draw_car(&self, facing: Direction, position: (f32, f32)) {
+        let x = (position.0 * TILE_SIZE).round();
+        let y = (position.1 * TILE_SIZE).round();
+        match facing {
+            Direction::Down => self.draw_tall(CAR_FRONT, x, y),
+            Direction::Up => self.draw_tall(CAR_BACK, x, y),
+            Direction::Left | Direction::Right => {
+                // Centered on the tile. The art looks to the left.
+                let flip = facing == Direction::Right;
+                for half in 0..2 {
+                    let column = if flip { 1 - half } else { half };
+                    let left = x - TILE_SIZE / 2.0 + column as f32 * TILE_SIZE;
+                    self.draw_flipped(CAR_SIDE + half - SHEET_COLUMNS, left, y - TILE_SIZE, flip);
+                    self.draw_flipped(CAR_SIDE + half, left, y, flip);
+                }
+            }
+        }
+    }
+
+    /// Like `draw`, optionally mirrored.
+    fn draw_flipped(&self, index: usize, x: f32, y: f32, flip_x: bool) {
+        let column = (index % SHEET_COLUMNS) as f32;
+        let row = (index / SHEET_COLUMNS) as f32;
+        let source = Rect::new(column * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        draw_texture_ex(
+            &self.texture,
+            x,
+            y,
+            WHITE,
+            DrawTextureParams {
+                source: Some(source),
+                flip_x,
+                ..Default::default()
+            },
+        );
     }
 
     /// Draws a character standing on the given tile, looking down.
