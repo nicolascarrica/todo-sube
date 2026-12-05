@@ -2,6 +2,7 @@
 //! Line breaks are manual: keep lines under about 28 characters so they fit on screen.
 
 use crate::economy::Ending;
+use crate::errand::Task;
 use crate::game::Hint;
 use crate::quiniela::Choice;
 use crate::tile::Place;
@@ -13,7 +14,7 @@ pub const INTRO: [&str; 3] = [
 y te viniste a la ciudad
 a remarla.",
     "Tu sueño: la casa propia.
-Sale US$100.
+Sale US$150.
 Ahorrá en dólares.",
     "Hacé changas y dormí para
 pasar el día.
@@ -25,6 +26,9 @@ pub fn hint(hint: Hint) -> String {
     let fixed = match hint {
         Hint::TalkToNeighbor => "Hablá con la vecina (Z)",
         Hint::GoToWindow => "Andá a TRÁMITES",
+        Hint::PayBill => "Pagá la boleta en el BANCO",
+        Hint::FetchPackage => "Buscá el paquete: DEPTOS",
+        Hint::BuyGroceries => "Hacé las compras: SÚPER",
         Hint::CollectFromNeighbor => "Cobrale a la vecina",
         Hint::VisitKiosk => "Pasá por el KIOSCO",
         Hint::DeliverFlyers => "Volantes: BANCO y DEPTOS",
@@ -37,7 +41,7 @@ pub fn hint(hint: Hint) -> String {
         Hint::PickUpDog { owner } => return format!("Buscá un perro: {}", sign(owner)),
         Hint::CatchDog { at } => hideout(at),
         Hint::ReturnDogs => "Volvé a la VETERINARIA",
-        Hint::BuyHouse => "¡Tenés US$100! INMOBILIARIA",
+        Hint::BuyHouse => "¡Tenés US$150! INMOBILIARIA",
         Hint::VisitChanger => "Changa turbia: cerca del BANCO",
         Hint::DrinkMate => "Sin energía: tomá un mate (M)",
         Hint::Sleep => "Sin energía: andá a TU CASA",
@@ -68,26 +72,45 @@ pub fn sign(place: Place) -> &'static str {
         Place::Agency => "VEHÍCULOS",
         Place::Quiniela => "QUINIELA",
         Place::Realty => "INMOBILIARIA",
+        Place::Market => "SÚPER",
     }
 }
 
 // Neighbor
-pub const NEIGHBOR_OFFER: &str = "¿Me hacés un trámite en\nla Ventanilla 3?\nTe pago bien.";
-pub const NEIGHBOR_WAITING: &str = "¿Y? ¿Ya lo sellaron?";
+pub fn neighbor_offer(task: Task) -> &'static str {
+    match task {
+        Task::Paperwork => "¿Me hacés un trámite en\nla Ventanilla 3?\nTe pago bien.",
+        Task::Bill => "Se me vence la boleta.\n¿Me la pagás en el banco?",
+        Task::Package => "Me dejaron un paquete en\nlos deptos. ¿Me lo traés?",
+        Task::Groceries => "¿Me hacés las compras\nen el súper?",
+    }
+}
+/// Shown after doing an errand that needs no fight.
+pub fn task_done(task: Task) -> &'static str {
+    match task {
+        Task::Paperwork => DOOR_DONE,
+        Task::Bill => "Boleta paga. Con recargo,\nobvio. ¡Avisale!",
+        Task::Package => "Tenés el paquete. Pesa\ncomo un muerto.",
+        Task::Groceries => "Compras hechas. Todo subió\nmientras hacías la fila.",
+    }
+}
+pub const TASK_TIRED: &str = "Estás sin energía para\nesto. Mate o a dormir.";
+pub const MARKET: &str = "\"Hoy no hay cambio.\nSe lo debo en caramelos.\"";
+pub const NEIGHBOR_WAITING: &str = "¿Y? ¿Cómo viene eso?";
 /// Shown when the neighbor pays.
 pub fn neighbor_pays(pesos: u64) -> String {
     let pesos = thousands(pesos);
     format!("¡Un genio!\nAcá tenés ${pesos}.")
 }
-pub const NEIGHBOR_THANKS: &str = "Hoy no tengo más nada.\nPasá mañana, corazón.";
+pub const NEIGHBOR_THANKS: &str = "Por ahora nada más.\nPasá en un par de días.";
 
 // Real estate office and endings
-pub const REALTY_TOO_POOR: &str = "\"La casa sale US$100.\nVolvé con los billetes.\"";
+pub const REALTY_TOO_POOR: &str = "\"La casa sale US$150.\nVolvé con los billetes.\"";
 pub const REALTY_SOLD: &str = "\"Ya te vendí una.\nNo abuses de la suerte.\"";
 pub const OWN_HOME: &str = "TU casa. Tuya de verdad.\nTe tirás a dormir...";
 pub fn house_offer(buy: bool) -> String {
     let (no, yes) = if buy { (" ", ">") } else { (">", " ") };
-    format!("Casa: US$100. ¿Firmás?\n{no} No\n{yes} Sí")
+    format!("Casa: US$150. ¿Firmás?\n{no} No\n{yes} Sí")
 }
 /// The last screen. `day` is when the house was bought.
 pub fn finale(ending: Ending, day: u32) -> String {
@@ -298,6 +321,16 @@ pub const LOST: &str = "Te quedaste sin\npaciencia. Volvé mañana.";
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::economy::HOUSE_PRICE_DOLLARS;
+
+    #[test]
+    fn every_text_names_the_real_price_of_the_house() {
+        let price = format!("US${HOUSE_PRICE_DOLLARS}");
+        for message in [INTRO[1], REALTY_TOO_POOR, &house_offer(false)] {
+            assert!(message.contains(&price), "{message}");
+        }
+        assert!(hint(Hint::BuyHouse).contains(&price));
+    }
 
     #[test]
     fn thousands_are_separated_with_dots() {

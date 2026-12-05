@@ -29,12 +29,14 @@ pub const CAR_PRICE_DOLLARS: u64 = 40;
 const FIRST_STAKE: f64 = 3000.0;
 /// What a packet of yerba costs on day 1, in pesos.
 const FIRST_YERBA_PRICE: f64 = 1500.0;
-/// Extra pay for each errand already completed (0.1 is 10% of the starting pay).
-const FAME_BONUS: f64 = 0.1;
-/// Errands after this many no longer raise the pay: it stops at triple.
-const MAX_FAME: u32 = 20;
+/// Extra pay for each errand already completed (0.05 is 5% of the starting pay).
+const FAME_BONUS: f64 = 0.05;
+/// Errands after this many no longer raise the pay: it stops at half as much again.
+const MAX_FAME: u32 = 10;
+/// An errand without a fight pays this share of the paperwork one.
+const SIMPLE_ERRAND_SHARE: f64 = 0.6;
 /// The goal: what the house costs, in US dollars. It does not inflate.
-pub const HOUSE_PRICE_DOLLARS: u64 = 100;
+pub const HOUSE_PRICE_DOLLARS: u64 = 150;
 
 /// How the game ends, depending on how long it took to buy the house.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +78,11 @@ pub fn errand_pay(day: u32, completed: u32) -> u64 {
     (FIRST_ERRAND_PAY * price_index(day) * fame).round() as u64
 }
 
+/// Errands without a fight pay less than the paperwork.
+pub fn simple_errand_pay(day: u32, completed: u32) -> u64 {
+    (errand_pay(day, completed) as f64 * SIMPLE_ERRAND_SHARE).round() as u64
+}
+
 /// Flyers only follow inflation: nobody gets famous handing them out.
 pub fn flyers_pay(day: u32) -> u64 {
     (FIRST_FLYERS_PAY * price_index(day)).round() as u64
@@ -113,8 +120,8 @@ pub fn buy_dollars(pesos: u64, rate: u64) -> (u64, u64) {
 
 pub fn ending(day: u32) -> Ending {
     match day {
-        0..=15 => Ending::Great,
-        16..=25 => Ending::Damp,
+        0..=16 => Ending::Great,
+        17..=24 => Ending::Damp,
         _ => Ending::ForTheGrandchildren,
     }
 }
@@ -124,13 +131,17 @@ mod tests {
     use super::*;
     use crate::wallet::Wallet;
 
-    /// Plays one errand and one packet of yerba per day. Returns the day the house
-    /// can be bought. `saves_in_dollars` says whether pesos go to the bank daily.
+    /// A good day: a dog walk, a pizza, and the neighbor every other day, minus a
+    /// packet of yerba. Returns the day the house can be bought. `saves_in_dollars`
+    /// says whether pesos go to the bank daily.
     fn days_to_buy_the_house(saves_in_dollars: bool) -> Option<u32> {
         let mut wallet = Wallet::new();
         let mut dollars = 0;
         for day in 1..=100 {
-            wallet.earn(errand_pay(day, day - 1));
+            wallet.earn(dog_walk_pay(day) + delivery_pay(day));
+            if day % 2 == 1 {
+                wallet.earn(simple_errand_pay(day, day / 2));
+            }
             wallet.spend(yerba_price(day));
 
             let (bought, cost) = buy_dollars(wallet.balance(), dollar_trend(day));
@@ -194,6 +205,15 @@ mod tests {
     #[test]
     fn a_middle_roll_follows_the_trend() {
         assert_eq!(dollar_rate(5, 50), dollar_trend(5));
+    }
+
+    #[test]
+    fn the_neighbor_alone_is_not_enough_for_a_good_ending() {
+        let dollars: u64 = (1..=14)
+            .step_by(2)
+            .map(|day| errand_pay(day, day / 2) / dollar_trend(day))
+            .sum();
+        assert!(dollars < HOUSE_PRICE_DOLLARS / 2, "{dollars}");
     }
 
     #[test]

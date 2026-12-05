@@ -206,6 +206,16 @@ fn look(facade: Facade) -> Look {
             awning: false,
             vent: false,
         },
+        Facade::Market => Look {
+            roof: GRAY_ROOF,
+            wall: ORANGE_WALL,
+            floors: 1,
+            door: 285,
+            window: Window::Shop,
+            upper_window: 445,
+            awning: true,
+            vent: false,
+        },
         Facade::Chalet => Look {
             roof: TAN_ROOF,
             wall: RED_WALL,

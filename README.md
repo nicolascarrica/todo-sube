@@ -14,7 +14,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 
 - Read a short intro, and follow the hint at the bottom of the screen that says what to do next.
 - Walk around a neighborhood with a plaza, avenues, a kiosk, a bank and your home, with a camera that follows you.
-- Talk to a neighbor who hires you to do her paperwork.
+- Talk to a neighbor who has errands for you, a different one each time and not every day: paperwork, a bill at the bank, a parcel or the shopping.
 - Step into the door of "Ventanilla 3" and face the clerk in a turn-based encounter.
 - Win by getting the paperwork done before you run out of patience, then go back and get paid.
 - Hand out flyers for the kiosk: safer than paperwork, but it pays less.
@@ -23,7 +23,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Walk dogs for the vet: pick up three, who follow you around, and fetch the one that runs away.
 - Do the pizza and the dog walk once and a shady job appears: changing money on the street. The more deals, the bigger the pot and the risk of an inspector.
 - Buy a bike and then a motorbike (in pesos), and finally a car (in dollars) at the vehicle shop, one per level. They make you faster and give pizzas more time.
-- Save US$100 and buy your house at the real estate office. The ending depends on how many days it took.
+- Save US$150 and buy your house at the real estate office. The ending depends on how many days it took.
 - Bet at the quiniela, up to three times a day. The house has the edge.
 - Drink mate (M) to get energy back, up to twice a day.
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.

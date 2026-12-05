@@ -3,10 +3,10 @@ use crate::delivery::Delivery;
 use crate::dogs::DogWalk;
 use crate::economy::{
     bet_stake, buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, ending,
-    errand_pay, flyers_pay, street_deal_gain, Ending, HOUSE_PRICE_DOLLARS,
+    errand_pay, flyers_pay, simple_errand_pay, street_deal_gain, Ending, HOUSE_PRICE_DOLLARS,
 };
 use crate::encounter::{Action, Encounter, Outcome, Phase};
-use crate::errand::Errand;
+use crate::errand::{Errand, Task, DAYS_BETWEEN_ERRANDS};
 use crate::flyers::Flyers;
 use crate::map::{town, Map};
 use crate::player::{Direction, Player};
@@ -39,6 +39,9 @@ pub enum Job {
 pub enum Hint {
     TalkToNeighbor,
     GoToWindow,
+    PayBill,
+    FetchPackage,
+    BuyGroceries,
     CollectFromNeighbor,
     VisitKiosk,
     DeliverFlyers,
@@ -163,6 +166,8 @@ pub struct Game {
     /// Starts at 1 and advances only by sleeping.
     pub day: u32,
     errands_completed: u32,
+    /// The day the neighbor last paid.
+    errand_paid_on: u32,
     pub wallet: Wallet,
     /// US dollars saved. Inflation does not touch them.
     pub dollars: u64,
@@ -198,10 +203,34 @@ impl Game {
             owns_house: false,
             day: 1,
             errands_completed: 0,
+            errand_paid_on: 0,
             wallet: Wallet::new(),
             dollars: 0,
             dollar_rate: dollar_trend(1),
         }
+    }
+
+    /// What the neighbor is asking for at the moment.
+    pub fn task(&self) -> Task {
+        Task::number(self.errands_completed)
+    }
+
+    /// Does the neighbor's errand at `place`, if that is where it gets done.
+    /// The paperwork is not here: it takes a fight at the window.
+    fn do_errand_at(&mut self, place: Place) -> bool {
+        let task = self.task();
+        let here = task != Task::Paperwork && task.place() == place;
+        if self.errand != Errand::Accepted || !here {
+            return false;
+        }
+        if self.energy == 0 {
+            self.read(text::TASK_TIRED);
+        } else {
+            self.energy -= 1;
+            self.errand = Errand::Done;
+            self.read(text::task_done(task));
+        }
+        true
     }
 
     /// Shows the opening pages.
@@ -221,7 +250,7 @@ impl Game {
             }
         } else if !self.owns_house && self.dollars >= HOUSE_PRICE_DOLLARS {
             Hint::BuyHouse
-        } else if self.errand == Errand::Stamped {
+        } else if self.errand == Errand::Done {
             Hint::CollectFromNeighbor
         } else if self.flyers.all_delivered() {
             Hint::CollectAtKiosk
@@ -240,8 +269,13 @@ impl Game {
         } else {
             match self.errand {
                 Errand::NotOffered => Hint::TalkToNeighbor,
-                Errand::Accepted => Hint::GoToWindow,
-                Errand::Stamped | Errand::Paid => Hint::VisitKiosk,
+                Errand::Accepted => match self.task() {
+                    Task::Paperwork => Hint::GoToWindow,
+                    Task::Bill => Hint::PayBill,
+                    Task::Package => Hint::FetchPackage,
+                    Task::Groceries => Hint::BuyGroceries,
+                },
+                Errand::Done | Errand::Paid => Hint::VisitKiosk,
             }
         }
     }
@@ -373,6 +407,8 @@ impl Game {
             Place::Home if self.owns_house => (text::OWN_HOME, Then::Sleep),
             Place::Home => (text::HOME, Then::Sleep),
             Place::Realty => return self.visit_realty(),
+            Place::Market if self.do_errand_at(place) => return,
+            Place::Market => (text::MARKET, Then::Walk),
             Place::Vet => return self.visit_vet(),
             Place::Kiosk => return self.visit_kiosk(),
             Place::Pizzeria => return self.visit_pizzeria(),
@@ -381,16 +417,22 @@ impl Game {
             Place::Chalet if self.pick_up_dog(place) => return,
             Place::Chalet => (text::CHALET, Then::Walk),
             Place::Bank if self.flyers.deliver(place) => (text::FLYER_AT_BANK, Then::Walk),
+            Place::Bank if self.do_errand_at(place) => return,
             Place::Bank if self.pick_up_dog(place) => return,
             Place::Bank => return self.visit_bank(),
             Place::Building if self.flyers.deliver(place) => (text::FLYER_AT_BUILDING, Then::Walk),
+            Place::Building if self.do_errand_at(place) => return,
             Place::Building if self.pick_up_dog(place) => return,
             Place::Building => (text::BUILDING, Then::Walk),
             Place::PaperworkWindow => match self.errand {
+                // Other errands have nothing to do at this window.
+                Errand::Accepted if self.task() != Task::Paperwork => {
+                    (text::DOOR_NOTHING, Then::Walk)
+                }
                 Errand::NotOffered => (text::DOOR_NOTHING, Then::Walk),
                 Errand::Accepted if self.energy == 0 => (text::DOOR_TIRED, Then::Walk),
                 Errand::Accepted => (text::DOOR_GREETING, Then::Fight),
-                Errand::Stamped | Errand::Paid => (text::DOOR_DONE, Then::Walk),
+                Errand::Done | Errand::Paid => (text::DOOR_DONE, Then::Walk),
             },
         };
         self.state = State::Reading { message, then };
@@ -682,10 +724,10 @@ impl Game {
         let message = match self.errand {
             Errand::NotOffered => {
                 self.errand = Errand::Accepted;
-                text::NEIGHBOR_OFFER
+                text::neighbor_offer(self.task())
             }
             Errand::Accepted => text::NEIGHBOR_WAITING,
-            Errand::Stamped => {
+            Errand::Done => {
                 self.get_paid();
                 return;
             }
@@ -695,9 +737,14 @@ impl Game {
     }
 
     fn get_paid(&mut self) {
-        let pesos = errand_pay(self.day, self.errands_completed);
+        let pay = match self.task() {
+            Task::Paperwork => errand_pay,
+            Task::Bill | Task::Package | Task::Groceries => simple_errand_pay,
+        };
+        let pesos = pay(self.day, self.errands_completed);
         self.errands_completed += 1;
         self.errand = Errand::Paid;
+        self.errand_paid_on = self.day;
         self.pay(Job::Errand, pesos);
     }
 
@@ -706,7 +753,7 @@ impl Game {
         self.state = State::Payment { job, pesos };
     }
 
-    /// A new day. A finished errand makes room for another one.
+    /// A new day. Some time after paying, the neighbor needs help again.
     fn sleep(&mut self, roll: u32) {
         self.day += 1;
         self.energy = DAILY_ENERGY;
@@ -715,8 +762,11 @@ impl Game {
         self.delivery = None; // Yesterday's pizza is not going anywhere.
         self.dogs = None; // The owners picked their dogs up.
         self.errand = match self.errand {
-            Errand::Paid => Errand::NotOffered,
-            unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Stamped) => unfinished,
+            Errand::Paid if self.day >= self.errand_paid_on + DAYS_BETWEEN_ERRANDS => {
+                Errand::NotOffered
+            }
+            Errand::Paid => Errand::Paid,
+            unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Done) => unfinished,
         };
         let previous_rate = self.dollar_rate;
         self.dollar_rate = dollar_rate(self.day, roll);
@@ -876,7 +926,7 @@ impl Game {
     fn finish_fight(&mut self, outcome: Outcome) {
         let message = match outcome {
             Outcome::Won => {
-                self.errand = Errand::Stamped;
+                self.errand = Errand::Done;
                 text::WON
             }
             Outcome::Lost => text::LOST,
@@ -922,7 +972,7 @@ mod tests {
     #[test]
     fn a_stamped_errand_is_paid_only_once() {
         let mut game = game_next_to_neighbor();
-        game.errand = Errand::Stamped;
+        game.errand = Errand::Done;
         for _ in 0..4 {
             game.confirm(NO_ROLLS); // Talk, close, talk, close.
         }
@@ -938,11 +988,15 @@ mod tests {
     }
 
     #[test]
-    fn sleeping_passes_the_day_and_renews_a_paid_errand() {
+    fn the_neighbor_rests_a_day_before_asking_again() {
         let mut game = game_next_to_neighbor();
-        game.errand = Errand::Paid;
+        game.errand = Errand::Done;
+        game.confirm(NO_ROLLS); // Get paid.
+        game.confirm(NO_ROLLS);
         sleep_one_night(&mut game);
         assert_eq!(game.day, 2);
+        assert_eq!(game.errand, Errand::Paid);
+        sleep_one_night(&mut game);
         assert_eq!(game.errand, Errand::NotOffered);
         assert_eq!(game.state, State::Walking);
     }
@@ -950,23 +1004,23 @@ mod tests {
     #[test]
     fn sleeping_keeps_an_unfinished_errand() {
         let mut game = game_next_to_neighbor();
-        game.errand = Errand::Stamped;
+        game.errand = Errand::Done;
         sleep_one_night(&mut game);
-        assert_eq!(game.errand, Errand::Stamped);
+        assert_eq!(game.errand, Errand::Done);
     }
 
     #[test]
     fn pay_depends_on_the_day_and_on_the_errands_done() {
         let mut game = game_next_to_neighbor();
         game.day = 3;
-        game.errands_completed = 2;
-        game.errand = Errand::Stamped;
+        game.errands_completed = 4; // Paperwork again.
+        game.errand = Errand::Done;
         game.confirm(NO_ROLLS);
         assert_eq!(
             game.state,
             State::Payment {
                 job: Job::Errand,
-                pesos: errand_pay(3, 2)
+                pesos: errand_pay(3, 4)
             }
         );
     }
@@ -1058,7 +1112,7 @@ mod tests {
         assert_eq!(game.hint(), Hint::TalkToNeighbor);
         game.errand = Errand::Accepted;
         assert_eq!(game.hint(), Hint::GoToWindow);
-        game.errand = Errand::Stamped;
+        game.errand = Errand::Done;
         assert_eq!(game.hint(), Hint::CollectFromNeighbor);
         game.errand = Errand::Paid;
         assert_eq!(game.hint(), Hint::VisitKiosk);
@@ -1071,7 +1125,7 @@ mod tests {
     #[test]
     fn the_town_opens_after_both_first_jobs() {
         let mut game = game_next_to_neighbor();
-        game.errand = Errand::Stamped;
+        game.errand = Errand::Done;
         game.confirm(NO_ROLLS); // Get paid for the errand.
         game.confirm(NO_ROLLS); // Close.
         assert!(!game.expanded);
@@ -1313,6 +1367,30 @@ mod tests {
         game.dollars = HOUSE_PRICE_DOLLARS - 1;
         game.arrive_at(Place::Realty);
         assert!(matches!(game.state, State::Reading { .. }));
+    }
+
+    #[test]
+    fn a_simple_errand_costs_energy_and_pays_less() {
+        let mut game = game_next_to_neighbor();
+        game.errands_completed = 3; // Groceries.
+        game.errand = Errand::Accepted;
+        assert_eq!(game.hint(), Hint::BuyGroceries);
+        game.arrive_at(Place::Market);
+        assert_eq!(game.errand, Errand::Done);
+        assert_eq!(game.energy, DAILY_ENERGY - 1);
+        game.state = State::Walking;
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.wallet.balance(), simple_errand_pay(1, 3));
+    }
+
+    #[test]
+    fn an_errand_cannot_be_done_without_energy() {
+        let mut game = game_next_to_neighbor();
+        game.errands_completed = 1; // The bill.
+        game.errand = Errand::Accepted;
+        game.energy = 0;
+        game.arrive_at(Place::Bank);
+        assert_eq!(game.errand, Errand::Accepted);
     }
 
     #[test]

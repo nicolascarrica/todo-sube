@@ -54,6 +54,10 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 - **2026-12-05** — The vehicle shop sign says VEHÍCULOS. Nicolas asked for a betting place: quiniela with game money only (note: simulated gambling may affect age ratings on web portals; check before submitting).
 
+- **2026-12-05** — Balance after the first playthrough: neighbor rotates four tasks (paperwork, bill, parcel, groceries at the new supermarket) with a day off between; non-fight ones cost 1 energy and pay 60%; fame +5% up to +50%; house now US$150; endings ≤16 great, ≤24 damp (simulated good play without the arbolito: 15 days; needs a new playthrough).
+
+- **2026-12-05** — Map rule (Nicolas): never remove existing places such as the plazas to fit new buildings; grow the map instead (now 46×24, supermarket and real estate office in the new south block).
+
 ## Tech
 
 - Rust stable + `macroquad`. Desktop (Windows) for dev, WebAssembly for release.
@@ -72,11 +76,11 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 ## Current status
 
 - Rust stable 1.100.1; `macroquad` 0.4.16. Repo on GitHub (Nicolas pushes). `README.md` (English) with screenshots in `docs/`; keep it in sync.
-- Logic (no macroquad, unit tested): `economy.rs`, `flyers.rs`, `tile.rs` (`Tile` with `Facade`, `Place`, `Prop`), `map.rs` (30×20 town drawn as text, legend there; `test_map` for tests), `player.rs`, `game.rs` (states, step movement, neighbor at (19,5), start (5,5)), `camera.rs`, `encounter.rs`, `errand.rs`, `wallet.rs`. `text.rs` holds player-facing strings.
-- Known trap: macroquad text turned into black squares when its glyph atlas grew mid-game; fixed with `render::preload_letters` (add any new special character there).
+- Logic (no macroquad, unit tested): `economy.rs`, `flyers.rs`, `tile.rs` (`Tile` with `Facade`, `Place`, `Prop`), `map.rs` (46×24 town drawn as text, legend there; `test_map` for tests), `player.rs`, `game.rs` (states, step movement, neighbor at (7,5), start (4,5)), `camera.rs`, `encounter.rs`, `errand.rs`, `wallet.rs`. `text.rs` holds player-facing strings.
+- Known trap: macroquad text turned into black squares when its glyph atlas grew mid-game; fixed with `ui::preload_letters` (add any new special character there).
 - Drawing: `render.rs` (240×160 canvas, Kenney sheet 27 columns, world camera + fixed screen camera, row-by-row depth, autotiled buildings/lawns/water).
 - Encounter: paperwork clerk, Patience 20 vs Paperwork 24; Chamuyo (60%, 8), Rebusque (4), Contacto (12, once), Respirar (+4), Termo (+10, +6, +2, then cold; resets each fight). Balance not yet tuned with player feedback.
-- Errand: neighbor hires you, win at the window, get paid (follows inflation), renews after sleeping.
+- Errand: neighbor rotates four tasks (`errand.rs`), pays when you return, asks again after a day off.
 - Protagonist choice (boy / girl / selectable) undecided.
 - Nicolas usually asks the agent to write the code and explain it. Interview practice pending: why randomness is passed into `act`, why logic is testable (no macroquad dependency), why `Action::ALL` is not checked by the compiler.
 
@@ -89,7 +93,7 @@ Done so far: economy, errand, flyers, pizza, dog walk, arbolito, quiniela, vehic
 First full playthrough without shortcuts (Nicolas, 2026-12-05): house bought on **day 7**. His feedback: the neighbor's errand every day made it too easy; wants varied tasks, sound, a city that changes daily (cars, people), a cell phone (cheap one, later upgraded; calls offering jobs; maybe changing dollars), and people on the street who try to get your money.
 
 Proposed order (one at a time, waiting for his OK):
-1. Balance: neighbor asks for different errands, not every day, fame bonus smaller; ending thresholds around 15 / 25 days again (add a simulation test with all jobs).
+1. (Written, not committed, waiting for a new playthrough) Balance: neighbor asks for different errands, not every day, fame bonus smaller; ending thresholds around 15 / 25 days again (add a simulation test with all jobs).
 2. Street characters after your money (original archetypes: crypto-course seller, fixer, thief who takes pesos).
 3. Cell phone: calls with jobs; the cracked screen sometimes misreads the dollar.
 4. City that changes daily (parked cars, people).

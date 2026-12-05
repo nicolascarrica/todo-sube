@@ -34,7 +34,8 @@ impl Flyers {
             | Place::Chalet
             | Place::Agency
             | Place::Quiniela
-            | Place::Realty => return false,
+            | Place::Realty
+            | Place::Market => return false,
         };
         if *delivered {
             return false;
