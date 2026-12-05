@@ -53,6 +53,10 @@ const CRATE: usize = 301;
 const FENCE: usize = 383;
 const WOMAN: usize = 348;
 const WORKER: usize = 186;
+const BUILDER: usize = 267;
+const GREEN_CAR: usize = 426;
+const YELLOW_VAN: usize = 425;
+const RED_VAN: usize = 479;
 const CHANGER_SPRITE: usize = 429;
 // The player's car: side view is two tiles wide, the others one. All two tall.
 const CAR_SIDE: usize = 474;
@@ -369,7 +373,11 @@ impl TileSheet {
             Tile::Wall(_) | Tile::Door(_) => self.draw_building(map, column, row),
             Tile::Prop(prop) => match prop {
                 // Cars are parked on the street, the rest stands on the sidewalk.
-                Prop::YellowCar | Prop::RedCar => self.draw(STREET, x, y),
+                Prop::YellowCar
+                | Prop::RedCar
+                | Prop::GreenCar
+                | Prop::YellowVan
+                | Prop::RedVan => self.draw(STREET, x, y),
                 Prop::Lamp
                 | Prop::Bench
                 | Prop::Bin
@@ -380,7 +388,8 @@ impl TileSheet {
                 | Prop::Crate
                 | Prop::Fence
                 | Prop::Woman
-                | Prop::Worker => self.draw_sidewalk(map, column, row),
+                | Prop::Worker
+                | Prop::Builder => self.draw_sidewalk(map, column, row),
             },
         }
     }
@@ -412,6 +421,10 @@ impl TileSheet {
                 Prop::Fence => self.draw(FENCE, x, y),
                 Prop::Woman => self.draw(WOMAN, x, y),
                 Prop::Worker => self.draw(WORKER, x, y),
+                Prop::Builder => self.draw(BUILDER, x, y),
+                Prop::GreenCar => self.draw_tall(GREEN_CAR, x, y),
+                Prop::YellowVan => self.draw_tall(YELLOW_VAN, x, y),
+                Prop::RedVan => self.draw_tall(RED_VAN, x, y),
             },
             Tile::Street
             | Tile::Lane

@@ -144,6 +144,45 @@ pub fn test_map() -> Map {
     map
 }
 
+/// Fails unless every door, dog hideout, stranger spot and the neighbor can be
+/// reached by walking from the start.
+#[cfg(test)]
+pub fn assert_everything_reachable(map: &Map) {
+    let mut seen = [[false; MAP_COLS]; MAP_ROWS];
+    let mut pending = vec![crate::game::START];
+    while let Some((column, row)) = pending.pop() {
+        let blocked = !map[row][column].is_walkable() || (column, row) == crate::game::NEIGHBOR;
+        if seen[row][column] || blocked {
+            continue;
+        }
+        seen[row][column] = true;
+        // The border is all trees, so these never leave the map.
+        pending.extend([
+            (column - 1, row),
+            (column + 1, row),
+            (column, row - 1),
+            (column, row + 1),
+        ]);
+    }
+
+    for (row, tiles) in map.iter().enumerate() {
+        for (column, tile) in tiles.iter().enumerate() {
+            if let Tile::Door(place) = tile {
+                assert!(seen[row][column], "cannot reach {place:?}");
+            }
+        }
+    }
+    for (column, row) in crate::dogs::HIDEOUTS
+        .into_iter()
+        .chain(crate::street::SPOTS)
+    {
+        assert!(seen[row][column], "cannot reach {column},{row}");
+    }
+    let (column, row) = crate::game::NEIGHBOR;
+    assert!(map[row][column].is_walkable());
+    assert!(seen[row][column - 1] || seen[row][column + 1]);
+}
+
 /// The fewest steps from the door of `from` to the door of `to`.
 #[cfg(test)]
 pub fn steps_between(map: &Map, from: Place, to: Place) -> u32 {
@@ -182,39 +221,9 @@ pub fn steps_between(map: &Map, from: Place, to: Place) -> u32 {
 mod tests {
     use super::*;
 
-    /// Every door must be reachable by walking from the start.
     #[test]
     fn all_doors_and_the_neighbor_are_reachable() {
-        let map = town();
-        let mut seen = [[false; MAP_COLS]; MAP_ROWS];
-        let mut pending = vec![crate::game::START];
-        while let Some((column, row)) = pending.pop() {
-            if seen[row][column] || !map[row][column].is_walkable() {
-                continue;
-            }
-            if (column, row) == crate::game::NEIGHBOR {
-                continue;
-            }
-            seen[row][column] = true;
-            // The border is all trees, so these never leave the map.
-            pending.extend([
-                (column - 1, row),
-                (column + 1, row),
-                (column, row - 1),
-                (column, row + 1),
-            ]);
-        }
-
-        for (row, tiles) in map.iter().enumerate() {
-            for (column, tile) in tiles.iter().enumerate() {
-                if let Tile::Door(place) = tile {
-                    assert!(seen[row][column], "cannot reach {place:?}");
-                }
-            }
-        }
-        let (column, row) = crate::game::NEIGHBOR;
-        assert!(map[row][column].is_walkable());
-        assert!(seen[row][column - 1] || seen[row][column + 1]);
+        assert_everything_reachable(&town());
     }
 
     #[test]

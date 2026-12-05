@@ -10,7 +10,7 @@ use crate::tile::Place;
 use crate::vehicle::{Price, Vehicle};
 
 /// The opening pages.
-pub const INTRO: [&str; 3] = [
+pub const INTRO: [&str; 4] = [
     "Terminaste el secundario
 y te viniste a la ciudad
 a remarla.",
@@ -18,8 +18,9 @@ a remarla.",
 Sale US$150.
 Ahorrá en dólares.",
     "Hacé changas y dormí para
-pasar el día.
-Flechas, Z: hablar, M: mate",
+pasar el día.",
+    "Flechas: caminar. Z: hablar
+M: mate. P: celular.",
 ];
 
 /// The line at the bottom of the screen that says what to do next.
@@ -46,6 +47,7 @@ pub fn hint(hint: Hint) -> String {
         Hint::VisitChanger => "Changa turbia: cerca del BANCO",
         Hint::DrinkMate => "Sin energía: tomá un mate (M)",
         Hint::Sleep => "Sin energía: andá a TU CASA",
+        Hint::DoGig { place } => return format!("Changa hoy: {}", sign(place)),
     };
     fixed.to_owned()
 }
@@ -131,6 +133,39 @@ pub fn street_deal(deal: Deal) -> String {
         Deal::Escaped => "¡Rajaste a tiempo!\nNi te vio el polvo.".to_owned(),
         Deal::Robbed(lost) => format!("Chau ${}.\nLos dólares, ni los vio.", thousands(lost)),
     }
+}
+
+// Cell phone
+pub const PHONE_BOUGHT: &str = "¡Celu nuevo! Ahora comprás\ndólares desde donde sea (P)";
+pub const PHONE_TOO_POOR: &str = "\"Tarjeta no tenemos hoy.\nSolo efectivo, y completo.\"";
+pub fn ringing(place: Place, accept: bool) -> String {
+    let (no, yes) = if accept { (" ", ">") } else { (">", " ") };
+    format!(
+        "¡RING! Changa en {}\n{no} No puedo\n{yes} Voy hoy",
+        sign(place)
+    )
+}
+/// The cracked phone. `rate` is what it manages to show.
+pub fn phone_screen(day: u32, rate: u64, gig: Option<Place>) -> String {
+    let job = match gig {
+        Some(place) => format!("Changa: {}", sign(place)),
+        None => "Sin changas pendientes.".to_owned(),
+    };
+    format!(
+        "Día {day}. Pantalla rota.\nDólar: ${} (creo)\n{job}",
+        thousands(rate)
+    )
+}
+pub fn app(rate: u64, dollars: u64, buy: bool) -> String {
+    let (no, yes) = if buy { (" ", ">") } else { (">", " ") };
+    format!(
+        "App: ${}. ¿Comprás {dollars}?\n{no} No\n{yes} Sí",
+        thousands(rate)
+    )
+}
+pub fn phone_offer(price: u64, buy: bool) -> String {
+    let (no, yes) = if buy { (" ", ">") } else { (">", " ") };
+    format!("¿Celu nuevo? ${}\n{no} No\n{yes} Sí", thousands(price))
 }
 
 // Real estate office and endings
@@ -247,6 +282,9 @@ pub fn vet_pays(pesos: u64) -> String {
 }
 pub const CHALET: &str = "Ladra un perro.\nNo atiende nadie.";
 /// Shown when a customer pays for a pizza.
+pub fn gig_pays(pesos: u64) -> String {
+    format!("Changa cumplida.\nTe pasan ${}.", thousands(pesos))
+}
 pub fn customer_pays(pesos: u64) -> String {
     let pesos = thousands(pesos);
     format!("\"¡Calentita!\"\nTe pagan ${pesos}.")
@@ -261,8 +299,10 @@ pub fn new_day(previous_rate: u64, rate: u64) -> String {
         std::cmp::Ordering::Less => "Bajó",
         std::cmp::Ordering::Equal => "Quedó",
     };
-    format!("¡Buen día!\n{change} el dólar: ${}.", thousands(rate))
+    let rate = thousands(rate);
+    format!("¡Buen día! Según tu celu\nel dólar {change}: ${rate}.")
 }
+
 /// The day counter in the status panel.
 pub fn day(day: u32) -> String {
     format!("Día {day}")
@@ -359,6 +399,40 @@ mod tests {
             assert!(message.contains(&price), "{message}");
         }
         assert!(hint(Hint::BuyHouse).contains(&price));
+    }
+
+    #[test]
+    fn every_dialog_line_fits_on_screen() {
+        let place = Place::Realty; // The longest sign.
+        let mut messages = vec![
+            ringing(place, false),
+            phone_screen(99, 9_999_999, Some(place)),
+            app(999_999, 999, false),
+            phone_offer(9_999_999, false),
+            new_day(1500, 999_999),
+            PHONE_BOUGHT.to_owned(),
+            PHONE_TOO_POOR.to_owned(),
+            NOTHING_TO_STEAL.to_owned(),
+        ];
+        for kind in [Stranger::CryptoSeller, Stranger::Fixer, Stranger::Snatcher] {
+            messages.push(accosted(kind, 999_999, false));
+        }
+        for deal in [
+            Deal::TooPoor,
+            Deal::Profit(999_999),
+            Deal::Scammed(999_999),
+            Deal::Stamped(0),
+            Deal::Escaped,
+            Deal::Robbed(999_999),
+        ] {
+            messages.push(street_deal(deal));
+        }
+        for message in messages {
+            assert!(message.lines().count() <= 3, "{message}");
+            for line in message.lines() {
+                assert!(line.chars().count() <= 30, "{line}");
+            }
+        }
     }
 
     #[test]

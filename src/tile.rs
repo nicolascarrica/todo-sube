@@ -74,6 +74,10 @@ pub enum Prop {
     Fence,
     Woman,
     Worker,
+    Builder,
+    GreenCar,
+    YellowVan,
+    RedVan,
 }
 
 /// The kind of terrain in one cell of the map grid.

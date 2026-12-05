@@ -1,15 +1,17 @@
 use crate::arbolito::Shift;
+use crate::city;
 use crate::delivery::Delivery;
 use crate::dogs::DogWalk;
 use crate::economy::{
-    bet_stake, buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, ending,
-    errand_pay, flyers_pay, simple_errand_pay, street_deal_gain, street_stake, Ending,
-    HOUSE_PRICE_DOLLARS,
+    app_rate, bet_stake, buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend,
+    ending, errand_pay, flyers_pay, gig_pay, phone_price, simple_errand_pay, street_deal_gain,
+    street_stake, Ending, HOUSE_PRICE_DOLLARS,
 };
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::{Errand, Task, DAYS_BETWEEN_ERRANDS};
 use crate::flyers::Flyers;
 use crate::map::{town, Map};
+use crate::phone::Phone;
 use crate::player::{Direction, Player};
 use crate::quiniela::{Choice, DAILY_BETS};
 use crate::street::{self, Deal, Passerby, Stranger};
@@ -34,6 +36,8 @@ pub enum Job {
     Delivery,
     Dogs,
     Arbolito,
+    /// Offered over the phone.
+    Gig,
 }
 
 /// What the player should do next, shown while walking.
@@ -58,6 +62,7 @@ pub enum Hint {
     BuyHouse,
     DrinkMate,
     Sleep,
+    DoGig { place: Place },
 }
 
 /// What the game is doing right now. Each state accepts different input.
@@ -94,6 +99,14 @@ pub enum State {
     Accosted { kind: Stranger, risk: bool },
     /// How the meeting on the street ended.
     StreetDeal(Deal),
+    /// The phone rings with a job at `place`. `accept` is the highlighted answer.
+    Ringing { place: Place, accept: bool },
+    /// Looking at the cracked phone.
+    PhoneScreen,
+    /// Buying dollars from the new phone. `buy` is the highlighted answer.
+    App { buy: bool },
+    /// The supermarket offers a new phone. `buy` is the highlighted answer.
+    PhoneShop { buy: bool },
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -170,6 +183,13 @@ pub struct Game {
     pub vehicle: Option<Vehicle>,
     pub bets_left: u32,
     pub owns_house: bool,
+    pub phone: Phone,
+    /// What the phone showed this morning, which may be wrong.
+    pub phone_rate: u64,
+    /// This morning's call, not yet answered.
+    call: Option<Place>,
+    /// A job accepted over the phone, to be done today.
+    pub gig: Option<Place>,
     /// Whoever is waiting on the street today.
     pub passerby: Option<Passerby>,
     /// Starts at 1 and advances only by sleeping.
@@ -210,6 +230,10 @@ impl Game {
             vehicle: None,
             bets_left: DAILY_BETS,
             owns_house: false,
+            phone: Phone::Cracked,
+            phone_rate: dollar_trend(1),
+            call: None,
+            gig: None,
             passerby: None,
             day: 1,
             errands_completed: 0,
@@ -258,6 +282,8 @@ impl Game {
                 (None, Some(owner)) => Hint::PickUpDog { owner },
                 (None, None) => Hint::ReturnDogs,
             }
+        } else if let Some(place) = self.gig {
+            Hint::DoGig { place }
         } else if !self.owns_house && self.dollars >= HOUSE_PRICE_DOLLARS {
             Hint::BuyHouse
         } else if self.errand == Errand::Done {
@@ -304,6 +330,10 @@ impl Game {
             | State::Caught { .. }
             | State::Accosted { .. }
             | State::StreetDeal(_)
+            | State::Ringing { .. }
+            | State::PhoneScreen
+            | State::App { .. }
+            | State::PhoneShop { .. }
             | State::Reading { .. }
             | State::Payment { .. }
             | State::NewDay { .. }
@@ -457,12 +487,57 @@ impl Game {
         self.state = State::StreetDeal(deal);
     }
 
+    /// Takes the phone out of the pocket.
+    pub fn use_phone(&mut self) {
+        if self.state != State::Walking || self.step.is_some() {
+            return;
+        }
+        let affordable = buy_dollars(self.wallet.balance(), app_rate(self.dollar_rate)).0 > 0;
+        self.state = match self.phone {
+            Phone::New if affordable => State::App { buy: false },
+            Phone::New | Phone::Cracked => State::PhoneScreen,
+        };
+    }
+
+    /// Does the job accepted over the phone, if it is at `place`.
+    fn do_gig_at(&mut self, place: Place) -> bool {
+        if self.gig != Some(place) {
+            return false;
+        }
+        if self.energy == 0 {
+            self.read(text::TASK_TIRED);
+        } else {
+            self.energy -= 1;
+            self.gig = None;
+            self.pay(Job::Gig, gig_pay(self.day));
+        }
+        true
+    }
+
+    fn buy_phone(&mut self) {
+        if self.wallet.spend(phone_price(self.day)) {
+            self.phone = Phone::New;
+            self.phone_rate = self.dollar_rate;
+            self.read(text::PHONE_BOUGHT);
+        } else {
+            self.read(text::PHONE_TOO_POOR);
+        }
+    }
+
     fn arrive_at(&mut self, place: Place) {
+        // A job from a call comes before anything else at that door.
+        if self.do_gig_at(place) {
+            return;
+        }
         let (message, then) = match place {
             Place::Home if self.owns_house => (text::OWN_HOME, Then::Sleep),
             Place::Home => (text::HOME, Then::Sleep),
             Place::Realty => return self.visit_realty(),
             Place::Market if self.do_errand_at(place) => return,
+            Place::Market if self.phone == Phone::Cracked => {
+                self.state = State::PhoneShop { buy: false };
+                return;
+            }
             Place::Market => (text::MARKET, Then::Walk),
             Place::Vet => return self.visit_vet(),
             Place::Kiosk => return self.visit_kiosk(),
@@ -503,8 +578,8 @@ impl Game {
     }
 
     /// Turns as many pesos as possible into whole dollars.
-    fn exchange(&mut self) {
-        let (dollars, cost) = buy_dollars(self.wallet.balance(), self.dollar_rate);
+    fn exchange_at(&mut self, rate: u64) {
+        let (dollars, cost) = buy_dollars(self.wallet.balance(), rate);
         if self.wallet.spend(cost) {
             self.dollars += dollars;
             self.read(text::BANK_BOUGHT);
@@ -578,7 +653,7 @@ impl Game {
             self.player.facing = Direction::Right;
         } else {
             self.expanded = true;
-            self.map = town();
+            self.open_town();
             self.teleport((30, 5));
         }
     }
@@ -613,6 +688,17 @@ impl Game {
                 kind,
                 at: (column, row),
             });
+        }
+    }
+
+    /// Test shortcut: the phone rings right now.
+    #[cfg(debug_assertions)]
+    pub fn cheat_call(&mut self) {
+        if let Some(place) = self.phone.call(99, self.day, self.expanded) {
+            self.state = State::Ringing {
+                place,
+                accept: false,
+            };
         }
     }
 
@@ -759,12 +845,18 @@ impl Game {
         self.read(message);
     }
 
+    /// Shows the whole town, with today's cars and people.
+    fn open_town(&mut self) {
+        self.map = town();
+        city::dress(&mut self.map, self.day);
+    }
+
     /// Opens the east side of town once the two first jobs have been done.
     fn close_payment(&mut self) {
         let ready = self.errands_completed > 0 && self.flyer_rounds_completed > 0;
         if ready && !self.expanded {
             self.expanded = true;
-            self.map = town();
+            self.open_town();
             self.read(text::TOWN_OPENS);
         } else if self.expanded
             && !self.changer_open
@@ -847,10 +939,14 @@ impl Game {
             Errand::Paid => Errand::Paid,
             unfinished @ (Errand::NotOffered | Errand::Accepted | Errand::Done) => unfinished,
         };
+        self.gig = None; // Yesterday's offer is gone.
+        self.call = self.phone.call(events, roll, self.expanded);
         // Day one is for learning; from then on someone is always lurking.
         self.passerby = Some(street::today(events, self.expanded));
+        city::dress(&mut self.map, self.day);
         let previous_rate = self.dollar_rate;
         self.dollar_rate = dollar_rate(self.day, roll);
+        self.phone_rate = self.phone.reading(self.dollar_rate, roll + events);
         self.state = State::NewDay { previous_rate };
     }
 
@@ -923,6 +1019,8 @@ impl Game {
             State::Hustling(shift) => shift.offering = !shift.offering,
             State::Shopping { buy, .. } | State::HouseOffer { buy } => *buy = !*buy,
             State::Accosted { risk, .. } => *risk = !*risk,
+            State::Ringing { accept, .. } => *accept = !*accept,
+            State::App { buy } | State::PhoneShop { buy } => *buy = !*buy,
             State::Betting(choice) => match direction {
                 Direction::Up | Direction::Left => *choice = choice.previous(),
                 Direction::Down | Direction::Right => *choice = choice.next(),
@@ -932,6 +1030,7 @@ impl Game {
             | State::BetResult { .. }
             | State::Finale(_)
             | State::StreetDeal(_)
+            | State::PhoneScreen
             | State::Walking
             | State::Reading { .. }
             | State::Payment { .. }
@@ -977,12 +1076,34 @@ impl Game {
                 Then::Sleep => self.sleep(rolls),
             },
             State::Payment { .. } => self.close_payment(),
-            State::NewDay { .. } | State::Caught { .. } => self.state = State::Walking,
+            State::NewDay { .. } => {
+                self.state = match self.call.take() {
+                    Some(place) => State::Ringing {
+                        place,
+                        accept: false,
+                    },
+                    None => State::Walking,
+                };
+            }
+            State::Caught { .. } | State::PhoneScreen => self.state = State::Walking,
+            State::Ringing { place, accept } => {
+                self.gig = accept.then_some(*place);
+                self.state = State::Walking;
+            }
+            State::App { buy } => {
+                if *buy {
+                    self.exchange_at(app_rate(self.dollar_rate));
+                } else {
+                    self.state = State::Walking;
+                }
+            }
+            State::PhoneShop { buy: true } => self.buy_phone(),
+            State::PhoneShop { buy: false } => self.state = State::Walking,
             State::Hustling(shift) => {
                 let shift = *shift;
                 self.play_shift(shift, rolls.0);
             }
-            State::Exchanging { buy: true } => self.exchange(),
+            State::Exchanging { buy: true } => self.exchange_at(self.dollar_rate),
             State::Exchanging { buy: false } => self.state = State::Walking,
             State::Shopping { vehicle, buy: true } => {
                 let vehicle = *vehicle;
@@ -1223,7 +1344,9 @@ mod tests {
         game.arrive_at(Place::Kiosk);
         game.confirm(NO_ROLLS);
         assert!(game.expanded);
-        assert_eq!(game.map, town());
+        let mut today = town();
+        city::dress(&mut today, game.day);
+        assert_eq!(game.map, today);
     }
 
     #[test]
@@ -1530,6 +1653,53 @@ mod tests {
         assert_eq!(game.passerby, None);
         sleep_one_night(&mut game);
         assert!(game.passerby.is_some());
+    }
+
+    #[test]
+    fn an_accepted_call_pays_at_its_door() {
+        let mut game = game_next_to_neighbor();
+        game.state = State::Ringing {
+            place: Place::Agency,
+            accept: false,
+        };
+        game.navigate(Direction::Down);
+        game.confirm(NO_ROLLS);
+        assert_eq!(
+            game.hint(),
+            Hint::DoGig {
+                place: Place::Agency
+            }
+        );
+        game.arrive_at(Place::Agency);
+        assert_eq!(game.wallet.balance(), gig_pay(1));
+        assert_eq!(game.gig, None);
+        assert_eq!(game.energy, DAILY_ENERGY - 1);
+    }
+
+    #[test]
+    fn the_phone_can_ring_after_waking_up() {
+        let mut game = game_next_to_neighbor();
+        game.arrive_at(Place::Home);
+        game.confirm((0, 99)); // Go to sleep.
+        game.confirm(NO_ROLLS); // Wake up.
+        assert!(matches!(game.state, State::Ringing { .. }));
+    }
+
+    #[test]
+    fn the_new_phone_buys_dollars_anywhere_for_a_fee() {
+        let mut game = game_next_to_neighbor();
+        game.wallet
+            .earn(phone_price(1) + app_rate(game.dollar_rate));
+        game.arrive_at(Place::Market);
+        game.navigate(Direction::Down);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.phone, Phone::New);
+        game.state = State::Walking;
+        game.use_phone();
+        game.navigate(Direction::Down);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.dollars, 1);
+        assert_eq!(game.wallet.balance(), 0);
     }
 
     #[test]

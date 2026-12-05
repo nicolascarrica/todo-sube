@@ -36,6 +36,9 @@ const MAX_FAME: u32 = 10;
 /// An errand without a fight pays this share of the paperwork one.
 const SIMPLE_ERRAND_SHARE: f64 = 0.6;
 const FIRST_STREET_STAKE: f64 = 5000.0;
+const FIRST_GIG_PAY: f64 = 5000.0;
+const FIRST_PHONE_PRICE: f64 = 30000.0;
+const APP_FEE_PERCENT: u64 = 5;
 /// The goal: what the house costs, in US dollars. It does not inflate.
 pub const HOUSE_PRICE_DOLLARS: u64 = 150;
 
@@ -87,6 +90,20 @@ pub fn simple_errand_pay(day: u32, completed: u32) -> u64 {
 /// What the people on the street ask for.
 pub fn street_stake(day: u32) -> u64 {
     (FIRST_STREET_STAKE * price_index(day)).round() as u64
+}
+
+/// A job offered over the phone.
+pub fn gig_pay(day: u32) -> u64 {
+    (FIRST_GIG_PAY * price_index(day)).round() as u64
+}
+
+pub fn phone_price(day: u32) -> u64 {
+    (FIRST_PHONE_PRICE * price_index(day)).round() as u64
+}
+
+/// Buying dollars from the phone is comfortable, and a bit more expensive.
+pub fn app_rate(rate: u64) -> u64 {
+    rate * (100 + APP_FEE_PERCENT) / 100
 }
 
 /// Flyers only follow inflation: nobody gets famous handing them out.

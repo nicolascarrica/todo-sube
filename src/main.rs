@@ -1,5 +1,6 @@
 mod arbolito;
 mod camera;
+mod city;
 mod delivery;
 mod dogs;
 // Temporary allow: yerba is not sold yet.
@@ -10,6 +11,7 @@ mod errand;
 mod flyers;
 mod game;
 mod map;
+mod phone;
 mod player;
 mod quiniela;
 mod render;
@@ -70,7 +72,9 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    let mut game = Game::new(map::neighborhood(), Player::new(START.0, START.1));
+    let mut first_map = map::neighborhood();
+    city::dress(&mut first_map, 1);
+    let mut game = Game::new(first_map, Player::new(START.0, START.1));
     game.start_intro();
     ui::preload_letters();
     let sheet = TileSheet::load();
@@ -97,6 +101,9 @@ async fn main() {
         if is_key_pressed(KeyCode::M) {
             game.drink_mate();
         }
+        if is_key_pressed(KeyCode::P) {
+            game.use_phone();
+        }
         if confirm_pressed() {
             game.confirm((rand::gen_range(0, 100), rand::gen_range(0, 100)));
         }
@@ -115,6 +122,9 @@ async fn main() {
             }
             if is_key_pressed(KeyCode::F4) {
                 game.cheat_stranger();
+            }
+            if is_key_pressed(KeyCode::F5) {
+                game.cheat_call();
             }
         }
 
@@ -144,11 +154,12 @@ async fn main() {
                     Job::Delivery => text::customer_pays(pesos),
                     Job::Dogs => text::vet_pays(pesos),
                     Job::Arbolito => text::changer_pays(pesos),
+                    Job::Gig => text::gig_pays(pesos),
                 };
                 ui::draw_dialog(&message);
             }
             State::NewDay { previous_rate } => {
-                ui::draw_dialog(&text::new_day(previous_rate, game.dollar_rate));
+                ui::draw_dialog(&text::new_day(previous_rate, game.phone_rate));
             }
             State::Hustling(shift) => {
                 ui::draw_dialog(&text::shift(shift.pot, shift.risk(), shift.offering));
@@ -168,6 +179,18 @@ async fn main() {
                 ui::draw_dialog(&text::accosted(kind, stake, risk));
             }
             State::StreetDeal(deal) => ui::draw_dialog(&text::street_deal(deal)),
+            State::Ringing { place, accept } => ui::draw_dialog(&text::ringing(place, accept)),
+            State::PhoneScreen => {
+                ui::draw_dialog(&text::phone_screen(game.day, game.phone_rate, game.gig));
+            }
+            State::App { buy } => {
+                let rate = economy::app_rate(game.dollar_rate);
+                let (dollars, _) = economy::buy_dollars(game.wallet.balance(), rate);
+                ui::draw_dialog(&text::app(rate, dollars, buy));
+            }
+            State::PhoneShop { buy } => {
+                ui::draw_dialog(&text::phone_offer(economy::phone_price(game.day), buy));
+            }
             State::Exchanging { buy } => {
                 let rate = game.dollar_rate;
                 let (dollars, _) = economy::buy_dollars(game.wallet.balance(), rate);
