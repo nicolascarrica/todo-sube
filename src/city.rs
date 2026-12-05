@@ -38,7 +38,7 @@ const CARS: [Prop; 5] = [
     Prop::YellowVan,
     Prop::RedVan,
 ];
-const PEOPLE: [Prop; 3] = [Prop::Woman, Prop::Worker, Prop::Builder];
+const PEOPLE: [Prop; 2] = [Prop::Worker, Prop::Builder];
 
 /// Replaces the cars and people of `map` with the ones out on `day`. Only free
 /// street and sidewalk get filled, so closed parts of town stay as they are.

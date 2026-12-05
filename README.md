@@ -26,6 +26,10 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Save US$150 and buy your house at the real estate office. The ending depends on how many days it took.
 - Bet at the quiniela, up to three times a day. The house has the edge.
 - Drink mate (M) to get energy back, up to twice a day.
+- Watch out on the street: a crypto seller, a "fixer" and a snatcher who only takes pesos.
+- Check your phone (P). The cheap cracked one sometimes misreads the dollar; a new one from the supermarket buys dollars from anywhere. Either may ring with a job for the day.
+- See the town change: parked cars and passers-by are different every day.
+- Hear it: chiptune effects and music generated in code (S mutes).
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
 
 | Action | Effect |
@@ -42,9 +46,11 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 |---|---|
 | Arrow keys | Walk, move through menus |
 | M | Drink mate |
+| P | Phone |
+| S | Sound on and off |
 | Z, Enter or Space | Talk to who you are facing, confirm, close dialogs |
 
-Debug builds (`cargo run`) also have test shortcuts: F1 goes up one level, F2 gives pesos and dollars, F3 refills energy.
+Debug builds (`cargo run`) also have test shortcuts: F1 goes up one level, F2 gives pesos and dollars, F3 refills energy, F4 puts a stranger ahead, F5 makes the phone ring.
 
 ## Run it
 
@@ -71,6 +77,8 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 | `src/encounter.rs` | Turn-based encounter rules; random rolls are passed in |
 | `src/errand.rs`, `src/flyers.rs`, `src/delivery.rs`, `src/dogs.rs`, `src/arbolito.rs`, `src/vehicle.rs`, `src/quiniela.rs` | The paid jobs |
 | `src/economy.rs`, `src/wallet.rs` | Inflation rules and the player's money |
+| `src/street.rs`, `src/phone.rs`, `src/city.rs` | People on the street, the cell phone and the daily changes in town |
+| `src/sound.rs`, `src/speaker.rs` | Sounds composed as notes and turned into WAV data, and their playback |
 | `src/text.rs` | Player-facing strings |
 | `src/render.rs`, `src/ui.rs` | World drawing (with automatic building and lawn edges) and the interface |
 | `src/main.rs` | Input and game loop |

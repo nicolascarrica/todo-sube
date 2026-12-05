@@ -78,12 +78,11 @@ const PLAYER_UP: usize = 25;
 const PLAYER_RIGHT: usize = 26;
 const CLERK: usize = 240;
 const NEIGHBOR_SPRITE: usize = 105;
-// People on the street: a sprite and a tint that sets them apart from the neighbors.
+// People on the street. A "!" over their head sets them apart from bystanders.
 const SELLER_SPRITE: usize = 429;
-const FIXER_SPRITE: usize = 267;
+const FIXER_SPRITE: usize = 186;
 const SNATCHER_SPRITE: usize = 348;
-const SELLER_TINT: Color = Color::new(1.0, 0.85, 0.35, 1.0);
-const SNATCHER_TINT: Color = Color::new(0.50, 0.50, 0.62, 1.0);
+const MASK: Color = Color::new(0.10, 0.10, 0.14, 1.0);
 
 /// How many animation steps the water advances per second.
 const WAVE_STEPS_PER_SECOND: f64 = 2.0;
@@ -261,10 +260,6 @@ impl TileSheet {
 
     /// Like `draw`, but `scale` times bigger.
     fn draw_scaled(&self, index: usize, x: f32, y: f32, scale: f32) {
-        self.draw_tinted(index, x, y, scale, WHITE); // White means "no tint".
-    }
-
-    fn draw_tinted(&self, index: usize, x: f32, y: f32, scale: f32, tint: Color) {
         let column = (index % SHEET_COLUMNS) as f32;
         let row = (index / SHEET_COLUMNS) as f32;
         let source = Rect::new(column * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
@@ -272,7 +267,7 @@ impl TileSheet {
             &self.texture,
             x,
             y,
-            tint,
+            WHITE, // White means "no tint".
             DrawTextureParams {
                 source: Some(source),
                 dest_size: Some(vec2(TILE_SIZE * scale, TILE_SIZE * scale)),
@@ -339,14 +334,19 @@ impl TileSheet {
     }
 
     fn draw_passerby(&self, passerby: Passerby) {
-        let (sprite, tint) = match passerby.kind {
-            Stranger::CryptoSeller => (SELLER_SPRITE, SELLER_TINT),
-            Stranger::Fixer => (FIXER_SPRITE, WHITE),
-            Stranger::Snatcher => (SNATCHER_SPRITE, SNATCHER_TINT),
-        };
         let (column, row) = passerby.at;
-        let x = column as f32 * TILE_SIZE;
-        self.draw_tinted(sprite, x, row as f32 * TILE_SIZE, 1.0, tint);
+        let (x, y) = (column as f32 * TILE_SIZE, row as f32 * TILE_SIZE);
+        match passerby.kind {
+            Stranger::CryptoSeller => self.draw(SELLER_SPRITE, x, y),
+            Stranger::Fixer => self.draw(FIXER_SPRITE, x, y),
+            Stranger::Snatcher => {
+                self.draw(SNATCHER_SPRITE, x, y);
+                // A cartoon burglar's mask, with two eye holes.
+                draw_rectangle(x + 4.0, y + 7.0, 8.0, 3.0, MASK);
+                draw_rectangle(x + 6.0, y + 8.0, 1.0, 1.0, WHITE);
+                draw_rectangle(x + 9.0, y + 8.0, 1.0, 1.0, WHITE);
+            }
+        }
     }
 
     /// Draws the flat part of a cell. The map is needed because edges depend on the

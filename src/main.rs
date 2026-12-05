@@ -15,6 +15,8 @@ mod phone;
 mod player;
 mod quiniela;
 mod render;
+mod sound;
+mod speaker;
 mod street;
 mod text;
 mod tile;
@@ -27,6 +29,7 @@ use macroquad::prelude::*;
 use macroquad::rand;
 use player::{Direction, Player};
 use render::{DogSheet, TileSheet, WheelSheets, GAME_HEIGHT, GAME_WIDTH};
+use speaker::Speaker;
 
 /// How many times bigger than the virtual screen the window starts.
 const INITIAL_SCALE: f32 = 4.0;
@@ -89,7 +92,10 @@ async fn main() {
     );
     canvas.texture.set_filter(FilterMode::Nearest); // Keep pixels sharp when scaling.
 
+    let mut speaker = Speaker::new().await;
+
     loop {
+        let before = game.state;
         game.update(get_frame_time());
         if let Some(direction) = direction_input() {
             game.walk(direction);
@@ -106,6 +112,13 @@ async fn main() {
         }
         if confirm_pressed() {
             game.confirm((rand::gen_range(0, 100), rand::gen_range(0, 100)));
+        }
+
+        if let Some(cue) = sound::cue(&before, &game.state) {
+            speaker.play(cue);
+        }
+        if is_key_pressed(KeyCode::S) {
+            speaker.toggle();
         }
 
         // Shortcuts to test later parts of the game. Not in release builds.

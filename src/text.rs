@@ -20,7 +20,7 @@ Ahorrá en dólares.",
     "Hacé changas y dormí para
 pasar el día.",
     "Flechas: caminar. Z: hablar
-M: mate. P: celular.",
+M: mate. P: celu. S: sonido.",
 ];
 
 /// The line at the bottom of the screen that says what to do next.

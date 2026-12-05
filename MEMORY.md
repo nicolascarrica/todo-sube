@@ -90,15 +90,16 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 Done so far: economy, errand, flyers, pizza, dog walk, arbolito, quiniela, vehicles, house and ending, city with 3 levels, interface.
 
-First full playthrough without shortcuts (Nicolas, 2026-12-05): house bought on **day 7**. His feedback: the neighbor's errand every day made it too easy; wants varied tasks, sound, a city that changes daily (cars, people), a cell phone (cheap one, later upgraded; calls offering jobs; maybe changing dollars), and people on the street who try to get your money.
+First full playthrough without shortcuts (Nicolas, 2026-12-05): house bought on **day 7**. His feedback: the neighbor's errand every day made it too easy; wanted varied tasks, sound, a city that changes daily, a cell phone, and people on the street who try to get your money.
 
-Proposed order (one at a time, waiting for his OK):
-1. (Written, not committed, waiting for a new playthrough) Balance: neighbor asks for different errands, not every day, fame bonus smaller; ending thresholds around 15 / 25 days again (add a simulation test with all jobs).
-2. Street characters after your money (original archetypes: crypto-course seller, fixer, thief who takes pesos).
-3. Cell phone: calls with jobs; the cracked screen sometimes misreads the dollar.
-4. City that changes daily (parked cars, people).
-5. Sound (needs macroquad's `audio` feature and CC0 sounds: ask first).
-6. Crisis stages (currency controls, hyperinflation); yerba at the kiosk; encounter juice.
+All of that was added on 2026-12-05 and is **waiting for his playtest**: rotating errands; `street.rs` (crypto seller, fixer, snatcher who only takes pesos; one a day from day 2); `phone.rs` (P; cracked phone misreads the dollar 1 in 4 mornings; new phone sold at the supermarket buys dollars with a 5% fee; calls offer a job for the day); `city.rs` (parked cars and bystanders change daily); `sound.rs` + `speaker.rs` (square-wave effects and a loop composed in code, no sound files; S mutes). The macroquad `audio` feature was turned on for this.
+
+Debug keys: F1 level, F2 money, F3 energy, F4 stranger ahead, F5 phone call.
+
+Next:
+1. Tune balance from his next playthrough (ending days, street odds, call pay).
+2. Crisis stages (currency controls, hyperinflation); yerba at the kiosk; encounter juice.
+3. Release: web build and itch.io page.
 
 ## Open questions
 
