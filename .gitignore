@@ -5,3 +5,6 @@
 /assets/*.url
 /assets/Preview.png
 /assets/Sample.png
+
+# The browser build made by build-web.ps1.
+/dist/

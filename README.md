@@ -64,6 +64,15 @@ cargo run
 
 Run the tests with `cargo test`.
 
+### In the browser
+
+```powershell
+rustup target add wasm32-unknown-unknown   # once
+./build-web.ps1
+```
+
+This leaves the page in `dist/web` and a zip for itch.io in `dist/todo-sube-web.zip`. To try it locally, serve `dist/web` with any static web server (opening the file directly does not work).
+
 ## Code layout
 
 Game rules do not depend on macroquad, so they are unit tested without opening a window.
@@ -88,7 +97,7 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 - Crisis events that change the rules, and more things to buy.
 - More encounters and everyday objects, each with a benefit and a drawback.
 - Interiors and more neighborhoods.
-- A web build (WebAssembly).
+- Publishing the browser build.
 
 ## Credits
 

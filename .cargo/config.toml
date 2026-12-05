@@ -1,0 +1,4 @@
+[target.wasm32-unknown-unknown]
+# The audio functions are provided by JavaScript (web/mq_js_bundle.js), so the
+# linker must accept that they are not defined in Rust.
+rustflags = ["-C", "link-arg=--allow-undefined"]
