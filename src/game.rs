@@ -1,7 +1,9 @@
+use crate::arbolito::Shift;
 use crate::delivery::Delivery;
 use crate::dogs::DogWalk;
 use crate::economy::{
     buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, errand_pay, flyers_pay,
+    street_deal_gain,
 };
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
@@ -27,6 +29,7 @@ pub enum Job {
     Flyers,
     Delivery,
     Dogs,
+    Arbolito,
 }
 
 /// What the player should do next, shown while walking.
@@ -44,6 +47,8 @@ pub enum Hint {
     PickUpDog { owner: Place },
     CatchDog { at: (usize, usize) },
     ReturnDogs,
+    VisitChanger,
+    DrinkMate,
     Sleep,
 }
 
@@ -62,6 +67,10 @@ pub enum State {
     NewDay { previous_rate: u64 },
     /// The bank asks whether to turn pesos into dollars. `buy` is the highlighted answer.
     Exchanging { buy: bool },
+    /// A shift as a street money changer.
+    Hustling(Shift),
+    /// The inspector showed up and took a fine.
+    Caught { fine: u64 },
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -73,11 +82,17 @@ const RIDING_STEP_SECONDS: f32 = 0.13;
 
 /// Where the neighbor stands, as (column, row).
 pub const NEIGHBOR: (usize, usize) = (7, 5);
+/// Where the money changer stands, once the player knows about this job.
+pub const CHANGER: (usize, usize) = (16, 15);
 /// Where the player starts: just outside home.
 pub const START: (usize, usize) = (4, 5);
 
 /// How many activities the player can do before having to sleep.
 const DAILY_ENERGY: u32 = 2;
+/// How many mates give energy back each day.
+const DAILY_MATES: u32 = 2;
+/// The inspector keeps this fraction of the player's pesos: one in four.
+const FINE_DIVISOR: u64 = 4;
 
 /// How many past tiles are remembered: enough for three dogs in a row.
 const TRAIL_LENGTH: usize = 4;
@@ -123,6 +138,11 @@ pub struct Game {
     pub expanded: bool,
     /// Spent by trying the paperwork or taking flyers; sleeping restores it.
     pub energy: u32,
+    pub mates_left: u32,
+    deliveries_paid: u32,
+    walks_paid: u32,
+    /// Whether the street corner job is available.
+    pub changer_open: bool,
     /// Starts at 1 and advances only by sleeping.
     pub day: u32,
     errands_completed: u32,
@@ -152,6 +172,10 @@ impl Game {
             walks_taken: 0,
             expanded: false,
             energy: DAILY_ENERGY,
+            mates_left: DAILY_MATES,
+            deliveries_paid: 0,
+            walks_paid: 0,
+            changer_open: false,
             day: 1,
             errands_completed: 0,
             wallet: Wallet::new(),
@@ -181,8 +205,12 @@ impl Game {
             Hint::CollectAtKiosk
         } else if self.flyers != Flyers::NotCarrying {
             Hint::DeliverFlyers
+        } else if self.energy == 0 && self.mates_left > 0 {
+            Hint::DrinkMate
         } else if self.energy == 0 {
             Hint::Sleep
+        } else if self.changer_open {
+            Hint::VisitChanger
         } else if self.expanded && self.orders_taken == 0 {
             Hint::VisitPizzeria
         } else if self.expanded && self.walks_taken == 0 {
@@ -201,6 +229,8 @@ impl Game {
         match self.state {
             State::Walking => {}
             State::Intro { .. }
+            | State::Hustling(_)
+            | State::Caught { .. }
             | State::Reading { .. }
             | State::Payment { .. }
             | State::NewDay { .. }
@@ -210,8 +240,9 @@ impl Game {
         if self.step.is_some() {
             return;
         }
-        // The neighbor is in the way: turn to face her, but stay put.
-        if self.player.next_tile(direction) == Some(NEIGHBOR) {
+        // People to talk to are in the way: turn to face them, but stay put.
+        let ahead = self.player.next_tile(direction);
+        if ahead == Some(NEIGHBOR) || (self.changer_open && ahead == Some(CHANGER)) {
             self.player.facing = direction;
             return;
         }
@@ -254,6 +285,7 @@ impl Game {
             // Reaching the customer with the very last step still counts.
             if tile == Tile::Door(delivery.target) {
                 self.delivery = None;
+                self.deliveries_paid += 1;
                 self.pay(Job::Delivery, delivery_pay(self.day));
                 return;
             }
@@ -335,6 +367,7 @@ impl Game {
         let message = match self.dogs {
             Some(walk) if walk.is_complete() => {
                 self.dogs = None;
+                self.walks_paid += 1;
                 self.pay(Job::Dogs, dog_walk_pay(self.day));
                 return;
             }
@@ -392,6 +425,67 @@ impl Game {
         self.energy = DAILY_ENERGY;
     }
 
+    fn talk_to_changer(&mut self) {
+        if self.delivery.is_some() || self.dogs.is_some() {
+            self.read(text::CHANGER_BUSY);
+        } else if self.energy == 0 {
+            self.read(text::CHANGER_TIRED);
+        } else {
+            self.energy -= 1;
+            self.state = State::Hustling(Shift::new());
+        }
+    }
+
+    /// Carries out the highlighted answer during a shift.
+    fn play_shift(&mut self, mut shift: Shift, roll: u32) {
+        if !shift.offering {
+            if shift.pot == 0 {
+                self.state = State::Walking;
+            } else {
+                self.pay(Job::Arbolito, shift.pot);
+            }
+        } else if shift.deal(street_deal_gain(self.day), roll) {
+            self.state = State::Hustling(shift);
+        } else {
+            let fine = self.wallet.balance() / FINE_DIVISOR;
+            let paid = self.wallet.spend(fine);
+            debug_assert!(paid, "a fraction of the balance is always affordable");
+            self.state = State::Caught { fine };
+        }
+    }
+
+    /// Drinks a mate to get one point of energy back, a few times a day.
+    pub fn drink_mate(&mut self) {
+        if self.state != State::Walking || self.step.is_some() {
+            return;
+        }
+        let message = if self.mates_left == 0 {
+            text::MATE_NONE
+        } else if self.energy == DAILY_ENERGY {
+            text::MATE_NOT_NEEDED
+        } else {
+            self.mates_left -= 1;
+            self.energy += 1;
+            if self.mates_left == 0 {
+                text::MATE_LAST
+            } else {
+                text::MATE_GOOD
+            }
+        };
+        self.read(message);
+    }
+
+    /// Test shortcut: jump to the street corner job.
+    #[cfg(debug_assertions)]
+    pub fn cheat_open_changer(&mut self) {
+        self.cheat_open_town();
+        self.changer_open = true;
+        let (column, row) = (CHANGER.0 - 1, CHANGER.1);
+        self.player = Player::new(column, row);
+        self.player.facing = Direction::Right;
+        self.trail = [(column, row); TRAIL_LENGTH];
+    }
+
     /// Opens the east side of town once the two first jobs have been done.
     fn close_payment(&mut self) {
         let ready = self.errands_completed > 0 && self.flyer_rounds_completed > 0;
@@ -399,6 +493,13 @@ impl Game {
             self.expanded = true;
             self.map = town();
             self.read(text::TOWN_OPENS);
+        } else if self.expanded
+            && !self.changer_open
+            && self.deliveries_paid > 0
+            && self.walks_paid > 0
+        {
+            self.changer_open = true;
+            self.read(text::CHANGER_OPENS);
         } else {
             self.state = State::Walking;
         }
@@ -457,6 +558,7 @@ impl Game {
     fn sleep(&mut self, roll: u32) {
         self.day += 1;
         self.energy = DAILY_ENERGY;
+        self.mates_left = DAILY_MATES;
         self.delivery = None; // Yesterday's pizza is not going anywhere.
         self.dogs = None; // The owners picked their dogs up.
         self.errand = match self.errand {
@@ -534,7 +636,9 @@ impl Game {
     /// Moves the menu cursor during an encounter.
     pub fn navigate(&mut self, direction: Direction) {
         match &mut self.state {
+            State::Hustling(shift) => shift.offering = !shift.offering,
             State::Intro { .. }
+            | State::Caught { .. }
             | State::Walking
             | State::Reading { .. }
             | State::Payment { .. }
@@ -560,9 +664,14 @@ impl Game {
                 }
             }
             State::Walking => {
-                let facing_neighbor = self.player.next_tile(self.player.facing) == Some(NEIGHBOR);
-                if self.step.is_none() && facing_neighbor {
+                let ahead = self.player.next_tile(self.player.facing);
+                if self.step.is_some() {
+                    return;
+                }
+                if ahead == Some(NEIGHBOR) {
                     self.talk_to_neighbor();
+                } else if self.changer_open && ahead == Some(CHANGER) {
+                    self.talk_to_changer();
                 }
             }
             State::Reading { then, .. } => match then {
@@ -575,7 +684,11 @@ impl Game {
                 Then::Sleep => self.sleep(rolls.0),
             },
             State::Payment { .. } => self.close_payment(),
-            State::NewDay { .. } => self.state = State::Walking,
+            State::NewDay { .. } | State::Caught { .. } => self.state = State::Walking,
+            State::Hustling(shift) => {
+                let shift = *shift;
+                self.play_shift(shift, rolls.0);
+            }
             State::Exchanging { buy: true } => self.exchange(),
             State::Exchanging { buy: false } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
@@ -778,6 +891,8 @@ mod tests {
         game.errand = Errand::Paid;
         assert_eq!(game.hint(), Hint::VisitKiosk);
         game.energy = 0;
+        assert_eq!(game.hint(), Hint::DrinkMate);
+        game.mates_left = 0;
         assert_eq!(game.hint(), Hint::Sleep);
     }
 
@@ -875,6 +990,59 @@ mod tests {
         game.update(STEP_SECONDS / 2.0);
         assert_eq!(game.followers()[0].position, (3.5, 5.0));
         assert!(game.followers()[0].moving);
+    }
+
+    #[test]
+    fn only_two_mates_a_day_give_energy() {
+        let mut game = game_next_to_neighbor();
+        for _ in 0..3 {
+            game.energy = 0;
+            game.state = State::Walking;
+            game.drink_mate();
+        }
+        assert_eq!(game.energy, 0);
+        sleep_one_night(&mut game);
+        assert_eq!(game.mates_left, DAILY_MATES);
+    }
+
+    #[test]
+    fn a_mate_is_not_wasted_with_full_energy() {
+        let mut game = game_next_to_neighbor();
+        game.drink_mate();
+        assert_eq!(game.mates_left, DAILY_MATES);
+    }
+
+    #[test]
+    fn walking_away_from_a_shift_pays_the_pot() {
+        let mut game = game_next_to_neighbor();
+        game.state = State::Hustling(Shift::new());
+        game.confirm((99, 0)); // Offer: safe.
+        game.confirm(NO_ROLLS); // Walk away, highlighted after a deal.
+        assert_eq!(game.wallet.balance(), street_deal_gain(1));
+    }
+
+    #[test]
+    fn the_inspector_takes_a_quarter_of_the_pesos() {
+        let mut game = game_next_to_neighbor();
+        game.wallet.earn(1000);
+        game.state = State::Hustling(Shift::new());
+        game.confirm((0, 0));
+        assert_eq!(game.state, State::Caught { fine: 250 });
+        assert_eq!(game.wallet.balance(), 750);
+    }
+
+    #[test]
+    fn the_changer_appears_after_a_pizza_and_a_dog_walk() {
+        let mut game = game_next_to_neighbor();
+        game.expanded = true;
+        game.deliveries_paid = 1;
+        game.walks_paid = 1;
+        game.state = State::Payment {
+            job: Job::Dogs,
+            pesos: 1,
+        };
+        game.confirm(NO_ROLLS);
+        assert!(game.changer_open);
     }
 
     #[test]

@@ -21,6 +21,8 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Turn your pesos into dollars at the bank before inflation eats them. The dollar goes up and down every day.
 - Do both jobs once and the east side of town opens, with a pizzeria: ride the delivery before the pizza goes cold.
 - Walk dogs for the vet: pick up three, who follow you around, and fetch the one that runs away.
+- Do the pizza and the dog walk once and a shady job appears: changing money on the street. The more deals, the bigger the pot and the risk of an inspector.
+- Drink mate (M) to get energy back, up to twice a day.
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
 
 | Action | Effect |
@@ -36,9 +38,10 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 | Key | Action |
 |---|---|
 | Arrow keys | Walk, move through menus |
+| M | Drink mate |
 | Z, Enter or Space | Talk to who you are facing, confirm, close dialogs |
 
-Debug builds (`cargo run`) also have test shortcuts: F1 opens the whole town, F2 gives money, F3 refills energy.
+Debug builds (`cargo run`) also have test shortcuts: F1 opens the whole town, F2 gives money, F3 refills energy, F4 jumps to the street job.
 
 ## Run it
 
@@ -63,7 +66,7 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 | `src/player.rs` | Position, facing and collisions |
 | `src/game.rs` | Game states and step-by-step movement |
 | `src/encounter.rs` | Turn-based encounter rules; random rolls are passed in |
-| `src/errand.rs`, `src/flyers.rs`, `src/delivery.rs`, `src/dogs.rs` | The paid jobs |
+| `src/errand.rs`, `src/flyers.rs`, `src/delivery.rs`, `src/dogs.rs`, `src/arbolito.rs` | The paid jobs |
 | `src/economy.rs`, `src/wallet.rs` | Inflation rules and the player's money |
 | `src/text.rs` | Player-facing strings |
 | `src/render.rs` | All drawing, including automatic building and lawn edges |

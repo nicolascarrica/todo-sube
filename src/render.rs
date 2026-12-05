@@ -6,7 +6,7 @@ use macroquad::prelude::*;
 
 use crate::camera::camera_start;
 use crate::encounter::{Action, Encounter, Phase, MAX_PAPERWORK, MAX_PATIENCE};
-use crate::game::{Follower, Game, NEIGHBOR};
+use crate::game::{Follower, Game, CHANGER, NEIGHBOR};
 use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
 use crate::text;
@@ -50,6 +50,7 @@ const CRATE: usize = 301;
 const FENCE: usize = 383;
 const WOMAN: usize = 348;
 const WORKER: usize = 186;
+const CHANGER_SPRITE: usize = 429;
 // Roofs: the top and bottom rows of a deep roof, and a one-row roof.
 // Each is the left tile of a row of three (left, middle, right).
 const TAN_ROOF: [usize; 3] = [81, 135, 138];
@@ -240,7 +241,10 @@ impl TileSheet {
                 self.draw_object(*tile, column, row);
             }
             if row == NEIGHBOR.1 {
-                self.draw_neighbor(NEIGHBOR);
+                self.draw_person(NEIGHBOR_SPRITE, NEIGHBOR);
+            }
+            if game.changer_open && row == CHANGER.1 {
+                self.draw_person(CHANGER_SPRITE, CHANGER);
             }
             if let Some((dog, at)) = loose.filter(|(_, at)| at.1 == row) {
                 dogs.draw_sitting(dog, (at.0 as f32, at.1 as f32), false, time);
@@ -430,11 +434,11 @@ impl TileSheet {
         self.draw(index, x, y);
     }
 
-    /// Draws the neighbor standing on the given tile, looking down.
-    fn draw_neighbor(&self, (column, row): (usize, usize)) {
+    /// Draws a character standing on the given tile, looking down.
+    fn draw_person(&self, sprite: usize, (column, row): (usize, usize)) {
         let x = column as f32 * TILE_SIZE;
         let y = row as f32 * TILE_SIZE;
-        self.draw(NEIGHBOR_SPRITE, x, y);
+        self.draw(sprite, x, y);
     }
 
     /// Draws the whole encounter screen.

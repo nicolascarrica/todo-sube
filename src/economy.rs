@@ -18,6 +18,8 @@ const FIRST_FLYERS_PAY: f64 = 3000.0;
 const FIRST_DELIVERY_PAY: f64 = 6000.0;
 /// What walking the dogs pays on day 1, in pesos.
 const FIRST_DOG_WALK_PAY: f64 = 8000.0;
+/// What one street deal leaves on day 1, in pesos.
+const FIRST_DEAL_GAIN: f64 = 6000.0;
 /// What a packet of yerba costs on day 1, in pesos.
 const FIRST_YERBA_PRICE: f64 = 1500.0;
 /// Extra pay for each errand already completed (0.1 is 10% of the starting pay).
@@ -78,6 +80,10 @@ pub fn delivery_pay(day: u32) -> u64 {
 
 pub fn dog_walk_pay(day: u32) -> u64 {
     (FIRST_DOG_WALK_PAY * price_index(day)).round() as u64
+}
+
+pub fn street_deal_gain(day: u32) -> u64 {
+    (FIRST_DEAL_GAIN * price_index(day)).round() as u64
 }
 
 /// How many whole dollars `pesos` can buy, and what they cost in pesos.

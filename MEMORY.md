@@ -76,7 +76,7 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 
 1. Done: dog sprite.
 2. Dogs following: done. City rebuilt (done, he says it looks better): per-building styles (`render::look`: roof, wall, floors, door, windows, awning), cross streets, curbs, traffic lights, fences, people (static props). He rejected the first try because buildings looked all alike; he wants it to feel like a real city. `docs/` screenshots are outdated.
-3. Levels, then the arbolito job, then buyable vehicles (one per level).
+3. Done (risk feels fine to him): mate (key M, +1 energy, twice a day, never above 2) and level 3 arbolito (`arbolito.rs`; appears near the bank after one pizza and one dog walk; push-your-luck, risk 10% +12 per deal, inspector takes the pot and 1/4 of pesos; F4 shortcut). Next: buyable bike / motorbike / car, one per level.
 4. Buy the house with US$100 and show the ending (the intro already promises it). Re-tune ending days.
 5. Crisis events; kiosk sells yerba (3 sips per packet, about US$1).
 6. Tune encounter balance; juice (animated bars, shake, transition). Interiors.

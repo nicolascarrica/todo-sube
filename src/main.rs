@@ -1,3 +1,4 @@
+mod arbolito;
 mod camera;
 mod delivery;
 mod dogs;
@@ -85,6 +86,9 @@ async fn main() {
         if let Some(direction) = pressed_arrow() {
             game.navigate(direction);
         }
+        if is_key_pressed(KeyCode::M) {
+            game.drink_mate();
+        }
         if confirm_pressed() {
             game.confirm((rand::gen_range(0, 100), rand::gen_range(0, 100)));
         }
@@ -100,6 +104,9 @@ async fn main() {
             }
             if is_key_pressed(KeyCode::F3) {
                 game.cheat_energy();
+            }
+            if is_key_pressed(KeyCode::F4) {
+                game.cheat_open_changer();
             }
         }
 
@@ -122,12 +129,17 @@ async fn main() {
                     Job::Flyers => text::kiosk_pays(pesos),
                     Job::Delivery => text::customer_pays(pesos),
                     Job::Dogs => text::vet_pays(pesos),
+                    Job::Arbolito => text::changer_pays(pesos),
                 };
                 render::draw_dialog(&message);
             }
             State::NewDay { previous_rate } => {
                 render::draw_dialog(&text::new_day(previous_rate, game.dollar_rate));
             }
+            State::Hustling(shift) => {
+                render::draw_dialog(&text::shift(shift.pot, shift.risk(), shift.offering));
+            }
+            State::Caught { fine } => render::draw_dialog(&text::caught(fine)),
             State::Exchanging { buy } => {
                 let rate = game.dollar_rate;
                 let (dollars, _) = economy::buy_dollars(game.wallet.balance(), rate);

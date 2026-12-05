@@ -37,7 +37,7 @@ const TOWN: [&str; MAP_ROWS] = [
     "T111gwwwg=:=444444.55555=:=.88888.=:=.ggwwwggT",
     "T111gwwwg=:=44B444.55E55=:=.88C88.=:=.ggwwwggT",
     "TT.Tggggg=:=......t.....=:=......q=:=.gggggggT",
-    "T.bbggggg=:=xx...p.T...m=:=.ff.ff.=:=.gggggggT",
+    "T.bbggggg=:=xx.....T...m=:=.ff.ff.=:=.gggggggT",
     "T........ZZZ............ZZZ.......ZZZ...b....T",
     "T=======z======c=======z=======r=====z=======T",
     "T..T.....=:=...l........=:=...T...=:=.....l..T",
@@ -201,6 +201,13 @@ mod tests {
         let (column, row) = crate::game::NEIGHBOR;
         assert!(map[row][column].is_walkable());
         assert!(seen[row][column - 1] || seen[row][column + 1]);
+    }
+
+    #[test]
+    fn the_changer_stands_on_free_sidewalk() {
+        let (column, row) = crate::game::CHANGER;
+        assert_eq!(town()[row][column], Tile::Sidewalk);
+        assert_eq!(town()[row][column - 1], Tile::Sidewalk);
     }
 
     #[test]

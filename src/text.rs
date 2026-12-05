@@ -14,7 +14,7 @@ Sale US$100.
 Ahorrá en dólares.",
     "Hacé changas y dormí para
 pasar el día.
-Flechas: andar. Z: hablar.",
+Flechas, Z: hablar, M: mate",
 ];
 
 /// The line at the bottom of the screen that says what to do next.
@@ -34,6 +34,8 @@ pub fn hint(hint: Hint) -> String {
         Hint::PickUpDog { owner } => return format!("Buscá un perro: {}", sign(owner)),
         Hint::CatchDog { at } => hideout(at),
         Hint::ReturnDogs => "Volvé a la VETERINARIA",
+        Hint::VisitChanger => "Changa turbia: cerca del BANCO",
+        Hint::DrinkMate => "Sin energía: tomá un mate (M)",
         Hint::Sleep => "Sin energía: andá a TU CASA",
     };
     fixed.to_owned()
@@ -71,8 +73,33 @@ pub fn neighbor_pays(pesos: u64) -> String {
 }
 pub const NEIGHBOR_THANKS: &str = "Hoy no tengo más nada.\nPasá mañana, corazón.";
 
+// Mate
+pub const MATE_GOOD: &str = "Un mate. Revivís.\n+1 de energía.";
+pub const MATE_LAST: &str = "+1 de energía. Se acabó\nel mate por hoy.";
+pub const MATE_NONE: &str = "La yerba está lavada.\nMañana será otro día.";
+pub const MATE_NOT_NEEDED: &str = "Estás a pleno. Guardás\nel mate para después.";
+
+// Money changer
+pub const CHANGER_OPENS: &str =
+    "¡Nivel 3! Cerca del banco\nalguien busca gente que\n\"cambie\" en la calle.";
+pub const CHANGER_BUSY: &str = "\"Con eso encima llamás\nla atención. Volvé libre.\"";
+pub const CHANGER_TIRED: &str = "\"Dormido no me servís.\"";
+/// The choice during a shift, with a mark on the highlighted answer.
+pub fn shift(pot: u64, risk: u32, offering: bool) -> String {
+    let (offer, leave) = if offering { (">", " ") } else { (" ", ">") };
+    format!("Pozo ${pot}  Riesgo {risk}%\n{offer} ¡Cambio, cambio!\n{leave} Plantarse")
+}
+/// Shown when the inspector arrives.
+pub fn caught(fine: u64) -> String {
+    format!("¡El inspector! Perdés el\npozo y una multa de\n${fine}.")
+}
+/// Shown when a shift ends well.
+pub fn changer_pays(pesos: u64) -> String {
+    format!("Te vas silbando bajito\ncon ${pesos}.")
+}
+
 // East side
-pub const TOWN_OPENS: &str = "¡Se abrió el centro!\nSeguí la calle al este:\nhay changas nuevas.";
+pub const TOWN_OPENS: &str = "¡Nivel 2! Se abrió el\ncentro: seguí al este,\nhay changas nuevas.";
 pub const PIZZA_ORDER: &str = "\"¡Volá en la bici!\nQue no llegue fría.\"";
 pub const PIZZA_HURRY: &str = "\"¿Todavía acá?\nSe enfría.\"";
 pub const PIZZA_TIRED: &str = "\"Así de cansado no te\ndoy la bici.\"";
