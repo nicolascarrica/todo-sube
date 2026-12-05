@@ -28,7 +28,6 @@ const SIDEWALK: usize = 36;
 const LANE: usize = 433;
 const CROSSWALK: usize = 432;
 const TREE: usize = 238;
-const DOOR: usize = 339;
 // Props. Tall ones also use the tile right above in the sheet.
 const LAMP: usize = 191;
 const BENCH: usize = 381;
@@ -39,19 +38,28 @@ const RED_CAR: usize = 476;
 // Top-left tile of a 3x3 block: corners, edges and center.
 const LAWN_BLOCK: usize = 0;
 const POND_BLOCK: usize = 170;
-// Buildings: left tile of a row of three (left, middle, right).
-const TAN_ROOF_TOP: usize = 81;
-const TAN_ROOF_BOTTOM: usize = 135;
-const GRAY_ROOF_TOP: usize = 89;
-const GRAY_ROOF_BOTTOM: usize = 143;
-const ORANGE_FRONT: usize = 206;
-const RED_FRONT: usize = 98;
-const ORANGE_UPPER: usize = 125;
-const RED_UPPER: usize = 17;
-const ORANGE_WINDOW: usize = 445;
-const RED_WINDOW: usize = 364;
-const ORANGE_UPPER_WINDOW: usize = 417;
-const RED_UPPER_WINDOW: usize = 336;
+const LAWN_CENTER: usize = LAWN_BLOCK + SHEET_COLUMNS + 1;
+// Sidewalk with curbs, top-left tile of a 3x3 block.
+const SIDEWALK_BLOCK: usize = 8;
+const VERTICAL_LANE: usize = 462;
+const VERTICAL_CROSSWALK: usize = 435;
+const TRAFFIC_LIGHT: usize = 408;
+const MAILBOX: usize = 305;
+const HYDRANT: usize = 278;
+const CRATE: usize = 301;
+const FENCE: usize = 383;
+const WOMAN: usize = 348;
+const WORKER: usize = 186;
+// Roofs: the top and bottom rows of a deep roof, and a one-row roof.
+// Each is the left tile of a row of three (left, middle, right).
+const TAN_ROOF: [usize; 3] = [81, 135, 138];
+const GRAY_ROOF: [usize; 3] = [89, 143, 146];
+// Walls, top floor, middle floor and ground floor, again left tiles.
+const RED_WALL: [usize; 3] = [17, 44, 98];
+const ORANGE_WALL: [usize; 3] = [125, 152, 206];
+const AWNING: usize = 328;
+const SHOP_WINDOW: usize = 386;
+const ROOF_VENT: usize = 333;
 const PLAYER_LEFT: usize = 23;
 const PLAYER_DOWN: usize = 24;
 const PLAYER_UP: usize = 25;
@@ -69,14 +77,111 @@ const COUNTER: Color = Color::new(0.55, 0.37, 0.25, 1.0);
 const METER: Color = Color::new(0.25, 0.75, 0.45, 1.0);
 const FOAM: Color = Color::new(1.0, 1.0, 1.0, 0.6);
 
+/// The windows of a ground floor.
+#[derive(Clone, Copy)]
+enum Window {
+    /// The same window in every cell.
+    One(usize),
+    /// A wide shop front that spans the building.
+    Shop,
+}
+
 /// The tiles that give a building its style.
 struct Look {
-    roof_top: usize,
-    roof_bottom: usize,
-    upper: usize,
-    front: usize,
+    roof: [usize; 3],
+    wall: [usize; 3],
+    /// How many rows of the building are wall; the rows above them are roof.
+    floors: usize,
+    door: usize,
+    window: Window,
     upper_window: usize,
-    window: usize,
+    awning: bool,
+    vent: bool,
+}
+
+fn look(facade: Facade) -> Look {
+    match facade {
+        Facade::House => Look {
+            roof: TAN_ROOF,
+            wall: ORANGE_WALL,
+            floors: 1,
+            door: 283,
+            window: Window::One(445),
+            upper_window: 445,
+            awning: false,
+            vent: false,
+        },
+        Facade::Kiosk => Look {
+            roof: GRAY_ROOF,
+            wall: RED_WALL,
+            floors: 1,
+            door: 255,
+            window: Window::Shop,
+            upper_window: 364,
+            awning: true,
+            vent: false,
+        },
+        Facade::Office => Look {
+            roof: GRAY_ROOF,
+            wall: ORANGE_WALL,
+            floors: 2,
+            door: 339,
+            window: Window::One(445),
+            upper_window: 417,
+            awning: false,
+            vent: true,
+        },
+        Facade::Bank => Look {
+            roof: GRAY_ROOF,
+            wall: RED_WALL,
+            floors: 2,
+            door: 285,
+            window: Window::One(363),
+            upper_window: 336,
+            awning: false,
+            vent: true,
+        },
+        Facade::Apartments => Look {
+            roof: TAN_ROOF,
+            wall: ORANGE_WALL,
+            floors: 3,
+            door: 281,
+            window: Window::One(445),
+            upper_window: 444,
+            awning: false,
+            vent: true,
+        },
+        Facade::Pizzeria => Look {
+            roof: TAN_ROOF,
+            wall: RED_WALL,
+            floors: 1,
+            door: 284,
+            window: Window::One(364),
+            upper_window: 364,
+            awning: true,
+            vent: false,
+        },
+        Facade::Vet => Look {
+            roof: GRAY_ROOF,
+            wall: ORANGE_WALL,
+            floors: 1,
+            door: 285,
+            window: Window::Shop,
+            upper_window: 445,
+            awning: false,
+            vent: false,
+        },
+        Facade::Chalet => Look {
+            roof: TAN_ROOF,
+            wall: RED_WALL,
+            floors: 1,
+            door: 283,
+            window: Window::One(391),
+            upper_window: 336,
+            awning: false,
+            vent: false,
+        },
+    }
 }
 
 /// The image that holds every tile and character.
@@ -162,13 +267,15 @@ impl TileSheet {
             Tile::Street => self.draw(STREET, x, y),
             Tile::Lane => self.draw(LANE, x, y),
             Tile::Crosswalk => self.draw(CROSSWALK, x, y),
-            Tile::Sidewalk | Tile::Tree => self.draw(SIDEWALK, x, y),
+            Tile::VerticalLane => self.draw(VERTICAL_LANE, x, y),
+            Tile::VerticalCrosswalk => self.draw(VERTICAL_CROSSWALK, x, y),
+            Tile::Sidewalk | Tile::Tree => self.draw_sidewalk(map, column, row),
             Tile::Grass => {
                 self.draw(SIDEWALK, x, y); // Shows through the rounded corners.
                 self.draw_area(map, LAWN_BLOCK, column, row);
             }
             Tile::Water => {
-                self.draw(SIDEWALK, x, y);
+                self.draw(LAWN_CENTER, x, y); // Ponds sit inside lawns.
                 self.draw_area(map, POND_BLOCK, column, row);
                 draw_waves(x, y, time);
             }
@@ -176,9 +283,26 @@ impl TileSheet {
             Tile::Prop(prop) => match prop {
                 // Cars are parked on the street, the rest stands on the sidewalk.
                 Prop::YellowCar | Prop::RedCar => self.draw(STREET, x, y),
-                Prop::Lamp | Prop::Bench | Prop::Bin | Prop::BusStop => self.draw(SIDEWALK, x, y),
+                Prop::Lamp
+                | Prop::Bench
+                | Prop::Bin
+                | Prop::BusStop
+                | Prop::TrafficLight
+                | Prop::Mailbox
+                | Prop::Hydrant
+                | Prop::Crate
+                | Prop::Fence
+                | Prop::Woman
+                | Prop::Worker => self.draw_sidewalk(map, column, row),
             },
         }
+    }
+
+    /// Draws sidewalk, with a curb on the sides that touch the road.
+    fn draw_sidewalk(&self, map: &Map, column: usize, row: usize) {
+        let sides = Sides::find(map, column, row, |other| !is_road(other));
+        let index = SIDEWALK_BLOCK + sides.vertical() * SHEET_COLUMNS + sides.horizontal();
+        self.draw(index, column as f32 * TILE_SIZE, row as f32 * TILE_SIZE);
     }
 
     /// Draws whatever stands on top of a cell.
@@ -194,10 +318,19 @@ impl TileSheet {
                 Prop::BusStop => self.draw_tall(BUS_STOP, x, y),
                 Prop::YellowCar => self.draw_tall(YELLOW_CAR, x, y),
                 Prop::RedCar => self.draw_tall(RED_CAR, x, y),
+                Prop::TrafficLight => self.draw(TRAFFIC_LIGHT, x, y),
+                Prop::Mailbox => self.draw(MAILBOX, x, y),
+                Prop::Hydrant => self.draw(HYDRANT, x, y),
+                Prop::Crate => self.draw(CRATE, x, y),
+                Prop::Fence => self.draw(FENCE, x, y),
+                Prop::Woman => self.draw(WOMAN, x, y),
+                Prop::Worker => self.draw(WORKER, x, y),
             },
             Tile::Street
             | Tile::Lane
             | Tile::Crosswalk
+            | Tile::VerticalLane
+            | Tile::VerticalCrosswalk
             | Tile::Sidewalk
             | Tile::Grass
             | Tile::Water
@@ -215,55 +348,68 @@ impl TileSheet {
     /// Draws part of a lawn or pond, picking the corner, edge or center tile of `block`.
     fn draw_area(&self, map: &Map, block: usize, column: usize, row: usize) {
         let tile = map[row][column];
-        let sides = Sides::find(map, column, row, |other| other == tile);
+        // A lawn also continues into the water it surrounds.
+        let sides = Sides::find(map, column, row, |other| {
+            other == tile || (tile == Tile::Grass && other == Tile::Water)
+        });
         let index = block + sides.vertical() * SHEET_COLUMNS + sides.horizontal();
         self.draw(index, column as f32 * TILE_SIZE, row as f32 * TILE_SIZE);
     }
 
-    /// Draws part of a building: its two lowest rows are the front, the rest is roof.
+    /// Draws part of a building: the lowest rows are floors, the rest is roof.
     fn draw_building(&self, map: &Map, column: usize, row: usize) {
+        let Some(facade) = facade_of(map[row][column]) else {
+            return;
+        };
+        let look = look(facade);
         let x = column as f32 * TILE_SIZE;
         let y = row as f32 * TILE_SIZE;
-        let sides = Sides::find(map, column, row, is_building);
-        let look = match facade_at(map, column, row) {
-            Facade::Orange => Look {
-                roof_top: TAN_ROOF_TOP,
-                roof_bottom: TAN_ROOF_BOTTOM,
-                upper: ORANGE_UPPER,
-                front: ORANGE_FRONT,
-                upper_window: ORANGE_UPPER_WINDOW,
-                window: ORANGE_WINDOW,
-            },
-            Facade::Red => Look {
-                roof_top: GRAY_ROOF_TOP,
-                roof_bottom: GRAY_ROOF_BOTTOM,
-                upper: RED_UPPER,
-                front: RED_FRONT,
-                upper_window: RED_UPPER_WINDOW,
-                window: RED_WINDOW,
-            },
-        };
+        // Only cells of the same kind join, so neighbors keep their own edges.
+        let same = |other: Tile| facade_of(other) == Some(facade);
+        let sides = Sides::find(map, column, row, same);
+        let below = (row + 1..MAP_ROWS)
+            .take_while(|&r| same(map[r][column]))
+            .count();
 
-        let is_front = !sides.below;
-        // The floor right above the front: the row below it is the last one.
-        let is_upper = sides.below && (row + 2 >= MAP_ROWS || !is_building(map[row + 2][column]));
-        let base = if is_front {
-            look.front
-        } else if is_upper {
-            look.upper
-        } else if !sides.above {
-            look.roof_top
+        if below >= look.floors {
+            let [top, bottom, single] = look.roof;
+            let is_lowest = below == look.floors;
+            let base = match (sides.above, is_lowest) {
+                (false, true) => single,
+                (false, false) => top,
+                (true, true) => bottom,
+                (true, false) => top + SHEET_COLUMNS, // Middle of a very deep roof.
+            };
+            self.draw(base + sides.horizontal(), x, y);
+            if look.vent && is_lowest && column.is_multiple_of(3) {
+                self.draw(ROOF_VENT, x, y);
+            }
+            return;
+        }
+
+        let [top, middle, ground] = look.wall;
+        let is_ground = below == 0;
+        let wall = if is_ground {
+            ground
+        } else if below + 1 == look.floors {
+            top
         } else {
-            look.roof_bottom
+            middle
         };
-        self.draw(base + sides.horizontal(), x, y);
+        self.draw(wall + sides.horizontal(), x, y);
 
         if matches!(map[row][column], Tile::Door(_)) {
-            self.draw(DOOR, x, y);
-        } else if is_front {
-            self.draw(look.window, x, y);
-        } else if is_upper {
+            self.draw(look.door, x, y);
+        } else if is_ground {
+            match look.window {
+                Window::One(index) => self.draw(index, x, y),
+                Window::Shop => self.draw(SHOP_WINDOW + sides.horizontal(), x, y),
+            }
+        } else {
             self.draw(look.upper_window, x, y);
+        }
+        if is_ground && look.awning {
+            self.draw(AWNING + sides.horizontal(), x, y - 5.0);
         }
     }
 
@@ -470,36 +616,48 @@ pub fn screen_camera(canvas: &RenderTarget, x: f32, y: f32) -> Camera2D {
     camera
 }
 
-/// Writes the name of each place on the roof above its door.
+/// Writes the name of each place on top of its building.
 fn draw_signs(map: &Map) {
     for (row, tiles) in map.iter().enumerate() {
         for (column, tile) in tiles.iter().enumerate() {
             let Tile::Door(place) = tile else {
                 continue;
             };
+            let roof_row = (0..row)
+                .rev()
+                .take_while(|&r| facade_of(map[r][column]) == Some(place.facade()))
+                .last()
+                .unwrap_or(row);
             let name = text::sign(*place);
             let width = measure_text(name, None, 16, 1.0).width.ceil();
             let x = ((column as f32 + 0.5) * TILE_SIZE - width / 2.0).round();
-            let y = (row as f32 - 2.5) * TILE_SIZE;
+            let y = roof_row as f32 * TILE_SIZE - 3.0;
             draw_rectangle(x - 3.0, y, width + 6.0, 13.0, DIALOG_BORDER);
             draw_text(name, x, y + 10.0, 16.0, DIALOG_FILL);
         }
     }
 }
 
-fn is_building(tile: Tile) -> bool {
-    matches!(tile, Tile::Wall(_) | Tile::Door(_))
+/// The kind of building that covers a cell, if any.
+fn facade_of(tile: Tile) -> Option<Facade> {
+    match tile {
+        Tile::Wall(facade) => Some(facade),
+        Tile::Door(place) => Some(place.facade()),
+        _ => None,
+    }
 }
 
-/// The style of the building at a cell. A door takes the style of the wall beside it.
-fn facade_at(map: &Map, column: usize, row: usize) -> Facade {
-    match map[row][column] {
-        Tile::Wall(facade) => facade,
-        _ => match map[row][column - 1] {
-            Tile::Wall(facade) => facade,
-            _ => Facade::Orange,
-        },
-    }
+/// Whether vehicles use this cell. Sidewalks get a curb next to it.
+fn is_road(tile: Tile) -> bool {
+    matches!(
+        tile,
+        Tile::Street
+            | Tile::Lane
+            | Tile::Crosswalk
+            | Tile::VerticalLane
+            | Tile::VerticalCrosswalk
+            | Tile::Prop(Prop::YellowCar | Prop::RedCar)
+    )
 }
 
 /// Which of the four neighbors of a cell belong to the same area.

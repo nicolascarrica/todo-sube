@@ -72,9 +72,9 @@ const STEP_SECONDS: f32 = 0.22;
 const RIDING_STEP_SECONDS: f32 = 0.13;
 
 /// Where the neighbor stands, as (column, row).
-pub const NEIGHBOR: (usize, usize) = (19, 5);
+pub const NEIGHBOR: (usize, usize) = (7, 5);
 /// Where the player starts: just outside home.
-pub const START: (usize, usize) = (5, 5);
+pub const START: (usize, usize) = (4, 5);
 
 /// How many activities the player can do before having to sleep.
 const DAILY_ENERGY: u32 = 2;
@@ -373,8 +373,8 @@ impl Game {
     pub fn cheat_open_town(&mut self) {
         self.expanded = true;
         self.map = town();
-        self.player = Player::new(33, 5);
-        self.trail = [(33, 5); TRAIL_LENGTH];
+        self.player = Player::new(30, 5);
+        self.trail = [(30, 5); TRAIL_LENGTH];
         self.step = None;
         self.energy = DAILY_ENERGY;
         self.state = State::Walking;

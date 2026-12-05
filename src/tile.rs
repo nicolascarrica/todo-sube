@@ -1,8 +1,14 @@
-/// The look of a building.
+/// What kind of building a wall belongs to. Each kind has its own look.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Facade {
-    Orange,
-    Red,
+    House,
+    Kiosk,
+    Office,
+    Bank,
+    Apartments,
+    Pizzeria,
+    Vet,
+    Chalet,
 }
 
 /// The places the player can go into.
@@ -20,7 +26,23 @@ pub enum Place {
     Chalet,
 }
 
-/// Street furniture standing on the sidewalk or the street.
+impl Place {
+    /// The building this door belongs to.
+    pub fn facade(self) -> Facade {
+        match self {
+            Place::Home => Facade::House,
+            Place::Kiosk => Facade::Kiosk,
+            Place::PaperworkWindow => Facade::Office,
+            Place::Bank => Facade::Bank,
+            Place::Building => Facade::Apartments,
+            Place::Pizzeria => Facade::Pizzeria,
+            Place::Vet => Facade::Vet,
+            Place::Chalet => Facade::Chalet,
+        }
+    }
+}
+
+/// Things and people standing on the sidewalk or the street.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Prop {
     Lamp,
@@ -29,6 +51,13 @@ pub enum Prop {
     BusStop,
     YellowCar,
     RedCar,
+    TrafficLight,
+    Mailbox,
+    Hydrant,
+    Crate,
+    Fence,
+    Woman,
+    Worker,
 }
 
 /// The kind of terrain in one cell of the map grid.
@@ -41,6 +70,10 @@ pub enum Tile {
     Lane,
     /// Pedestrian crossing.
     Crosswalk,
+    /// The dashed line of a street that runs up and down.
+    VerticalLane,
+    /// Pedestrian crossing over a street that runs up and down.
+    VerticalCrosswalk,
     /// Walkable sidewalk.
     Sidewalk,
     /// Walkable park / plaza.
@@ -64,6 +97,8 @@ impl Tile {
             Tile::Street
             | Tile::Lane
             | Tile::Crosswalk
+            | Tile::VerticalLane
+            | Tile::VerticalCrosswalk
             | Tile::Sidewalk
             | Tile::Grass
             | Tile::Door(_) => true,
@@ -78,7 +113,7 @@ mod tests {
 
     #[test]
     fn obstacles_block_movement() {
-        assert!(!Tile::Wall(Facade::Red).is_walkable());
+        assert!(!Tile::Wall(Facade::Kiosk).is_walkable());
         assert!(!Tile::Water.is_walkable());
         assert!(!Tile::Tree.is_walkable());
         assert!(!Tile::Prop(Prop::Bench).is_walkable());

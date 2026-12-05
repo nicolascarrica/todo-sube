@@ -3,7 +3,7 @@ use crate::tile::{Facade, Place, Prop, Tile};
 /// Map size in tiles.
 pub const MAP_COLS: usize = 46;
 /// The first column of the part of town that is closed at the start.
-const CLOSED_FROM: usize = 29;
+const CLOSED_FROM: usize = 27;
 pub const MAP_ROWS: usize = 20;
 
 /// A grid of tiles, indexed as `map[row][column]`.
@@ -11,32 +11,36 @@ pub type Map = [[Tile; MAP_COLS]; MAP_ROWS];
 
 /// The town, one character per tile. Edit it and run the game!
 ///
-/// `.` sidewalk   `=` street      `-` lane line   `z` crosswalk
-/// `g` grass      `w` water       `T` tree
-/// `#` orange wall               `%` red wall
+/// `.` sidewalk   `g` grass      `w` water       `T` tree
+/// `=` street     `-` lane line  `:` lane line going up and down
+/// `z` crosswalk  `Z` crosswalk over a street going up and down
+/// walls: `1` house  `2` kiosk  `3` office  `4` bank  `5` apartments
+///        `6` pizzeria  `7` vet  `8` chalet
 /// doors: `H` home  `K` kiosk  `V` paperwork window  `B` bank
 ///        `E` apartment building  `P` pizzeria  `Q` vet  `C` chalet
 /// `l` lamp  `b` bench  `t` bin  `s` bus stop  `c` yellow car  `r` red car
+/// `i` traffic light  `m` mailbox  `h` hydrant  `x` crate  `f` fence
+/// `p` `q` people
 const TOWN: [&str; MAP_ROWS] = [
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TT.#####.TT.%%%%%..T.#######T..%%%%%..#####..T",
-    "T..#####....%%%%%....#######...%%%%%..#####..T",
-    "T..#####....%%%%%....#######...%%%%%..#####..T",
-    "T..##H##.b..%%K%%..t.###V###...%%P%%..##Q##..T",
-    "T............................................T",
-    "T=========zz=====c======zz=============zz====T",
-    "T---------zz------------zz-------------zz----T",
-    "T====r====zz=======c====zz=======c=====zz====T",
-    "T..l....l....s.l......l....l.....l....s....l.T",
-    "T..............%%%%%..#####....#####.........T",
-    "T.Tggg.b.gggT..%%%%%..#####....#####..gggggg.T",
-    "T..gggwwwggg...%%%%%..#####....#####..ggwwgg.T",
-    "T.TgggwwwgggTt.%%B%%..##E##....##C##..ggwwgg.T",
-    "T..gggwwwggg.........l.....t..........gggggg.T",
-    "T.Tggg.b.gggT.......TT.....TT..b..T....b.....T",
-    "T............................................T",
-    "T===r========zz=======c============c===zz====T",
-    "T............................................T",
+    "TTT....T.=:=.T.T.333333.=:=.T..T..=:=.T.T....T",
+    "TT.....T.=:=....T333333.=:=.......=:=.....555T",
+    "T.1111...=:=.222.333333.=:=.66666.=:=.7777555T",
+    "T.11H1m.t=:=.2K2h33V333.=:=.66P66x=:=t7Q77555T",
+    "Tb.......ZZZ..........q.ZZZ.......ZZZ......p.T",
+    "T=======z===z==========z===z=====z===z=======T",
+    "T-------z===z----------z===z-----z===z-------T",
+    "T==r====z===z====c=====z===z==c==z===z===r===T",
+    "T..l...i.ZZZ.s....l...i.ZZZ.i...l.ZZZ.i....l.T",
+    "T...ggggg=:=444444.55555=:=..T.T..=:=.gggggggT",
+    "T111ggggg=:=444444.55555=:=.88888.=:=.gggggggT",
+    "T111gwwwg=:=444444.55555=:=.88888.=:=.ggwwwggT",
+    "T111gwwwg=:=44B444.55E55=:=.88C88.=:=.ggwwwggT",
+    "TT.Tggggg=:=......t.....=:=......q=:=.gggggggT",
+    "T.bbggggg=:=xx...p.T...m=:=.ff.ff.=:=.gggggggT",
+    "T........ZZZ............ZZZ.......ZZZ...b....T",
+    "T=======z======c=======z=======r=====z=======T",
+    "T..T.....=:=...l........=:=...T...=:=.....l..T",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 ];
 
@@ -76,11 +80,19 @@ fn tile_for(symbol: char) -> Tile {
         '=' => Tile::Street,
         '-' => Tile::Lane,
         'z' => Tile::Crosswalk,
+        'Z' => Tile::VerticalCrosswalk,
+        ':' => Tile::VerticalLane,
         'g' => Tile::Grass,
         'w' => Tile::Water,
         'T' => Tile::Tree,
-        '#' => Tile::Wall(Facade::Orange),
-        '%' => Tile::Wall(Facade::Red),
+        '1' => Tile::Wall(Facade::House),
+        '2' => Tile::Wall(Facade::Kiosk),
+        '3' => Tile::Wall(Facade::Office),
+        '4' => Tile::Wall(Facade::Bank),
+        '5' => Tile::Wall(Facade::Apartments),
+        '6' => Tile::Wall(Facade::Pizzeria),
+        '7' => Tile::Wall(Facade::Vet),
+        '8' => Tile::Wall(Facade::Chalet),
         'H' => Tile::Door(Place::Home),
         'K' => Tile::Door(Place::Kiosk),
         'V' => Tile::Door(Place::PaperworkWindow),
@@ -95,6 +107,13 @@ fn tile_for(symbol: char) -> Tile {
         's' => Tile::Prop(Prop::BusStop),
         'c' => Tile::Prop(Prop::YellowCar),
         'r' => Tile::Prop(Prop::RedCar),
+        'i' => Tile::Prop(Prop::TrafficLight),
+        'm' => Tile::Prop(Prop::Mailbox),
+        'h' => Tile::Prop(Prop::Hydrant),
+        'x' => Tile::Prop(Prop::Crate),
+        'f' => Tile::Prop(Prop::Fence),
+        'p' => Tile::Prop(Prop::Woman),
+        'q' => Tile::Prop(Prop::Worker),
         other => panic!("unknown map symbol: {other}"),
     }
 }
@@ -103,8 +122,8 @@ fn tile_for(symbol: char) -> Tile {
 #[cfg(test)]
 pub fn test_map() -> Map {
     let mut map = [[Tile::Sidewalk; MAP_COLS]; MAP_ROWS];
-    map[3][3] = Tile::Wall(Facade::Orange);
-    map[4][2] = Tile::Wall(Facade::Orange);
+    map[3][3] = Tile::Wall(Facade::Office);
+    map[4][2] = Tile::Wall(Facade::Office);
     map[4][3] = Tile::Door(Place::PaperworkWindow);
     map[6][6] = Tile::Water;
     map[5][0] = Tile::Tree;

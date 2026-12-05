@@ -2,9 +2,9 @@ use crate::tile::Place;
 
 /// Where orders go, in turn, and how many steps each pizza stays warm.
 const ROUTES: [(Place, u32); 3] = [
-    (Place::Chalet, 25),
-    (Place::Building, 30),
-    (Place::Bank, 36),
+    (Place::Chalet, 24),
+    (Place::Building, 28),
+    (Place::Bank, 41),
 ];
 
 /// A pizza on its way. It goes cold after too many steps.

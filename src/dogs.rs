@@ -4,7 +4,7 @@ use crate::tile::Place;
 pub const OWNERS: [Place; 3] = [Place::Chalet, Place::Building, Place::Bank];
 
 /// Where a runaway dog can end up sitting, as (column, row). Each walk uses the next one.
-pub const HIDEOUTS: [(usize, usize); 3] = [(4, 14), (41, 14), (28, 10)];
+pub const HIDEOUTS: [(usize, usize); 3] = [(4, 14), (43, 14), (22, 15)];
 
 /// One walk: pick up every dog, and fetch the one that runs away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

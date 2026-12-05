@@ -42,8 +42,8 @@ pub fn hint(hint: Hint) -> String {
 /// Where to look for the runaway dog, matching `dogs::HIDEOUTS`.
 fn hideout(at: (usize, usize)) -> &'static str {
     match at.0 {
-        0..=14 => "Perro suelto: plaza oeste",
-        15..=28 => "Perro suelto: por los DEPTOS",
+        0..=11 => "Perro suelto: plaza oeste",
+        12..=26 => "Perro suelto: por los DEPTOS",
         _ => "Perro suelto: plaza este",
     }
 }
