@@ -80,17 +80,21 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 - Protagonist choice (boy / girl / selectable) undecided.
 - Nicolas usually asks the agent to write the code and explain it. Interview practice pending: why randomness is passed into `act`, why logic is testable (no macroquad dependency), why `Action::ALL` is not checked by the compiler.
 
-## Next steps (one at a time, in this order unless he says otherwise)
+- Interface: `ui.rs` (canvas is 480×320, twice the game size, so text is half as big and crisp; panels for day/energy and money; Argentine thousands). Done 2026-12-05. He wants it as professional as possible.
 
-1. Done: dog sprite.
-2. Dogs following: done. City rebuilt (done, he says it looks better): per-building styles (`render::look`: roof, wall, floors, door, windows, awning), cross streets, curbs, traffic lights, fences, people (static props). He rejected the first try because buildings looked all alike; he wants it to feel like a real city. `docs/` screenshots are outdated.
-3. Done (risk feels fine to him): mate (key M, +1 energy, twice a day, never above 2) and level 3 arbolito (`arbolito.rs`; appears near the bank after one pizza and one dog walk; push-your-luck, risk 10% +12 per deal, inspector takes the pot and 1/4 of pesos; F4 shortcut). 
-3b. Done: quiniela (`quiniela.rs`, level 2, far north-east; stake $3000 on day 1, head 10% x7, prizes 45% x2, 3 bets a day, no energy). Bike sprites: he asked for a page; candidates https://opengameart.org/content/bikes (listed as CC0, unverified).
-3c. Done: bike and motorbike sprites drawn when riding (own, or the pizzeria's bike).
-3a. Done: agency west of the plaza (`vehicle.rs`): bike $7500 (level 1), motorbike $22500 (level 2), car US$40 (level 3); faster steps (not while walking dogs), +4/8/12 pizza steps; only the car has art. Shortcuts: F1 next level, F2 pesos + US$50, F3 energy.
-4. Buy the house with US$100 and show the ending (the intro already promises it). Re-tune ending days.
-5. Crisis events; kiosk sells yerba (3 sips per packet, about US$1).
-6. Tune encounter balance; juice (animated bars, shake, transition). Interiors.
+## Next steps
+
+Done so far: economy, errand, flyers, pizza, dog walk, arbolito, quiniela, vehicles, house and ending, city with 3 levels, interface.
+
+First full playthrough without shortcuts (Nicolas, 2026-12-05): house bought on **day 7**. His feedback: the neighbor's errand every day made it too easy; wants varied tasks, sound, a city that changes daily (cars, people), a cell phone (cheap one, later upgraded; calls offering jobs; maybe changing dollars), and people on the street who try to get your money.
+
+Proposed order (one at a time, waiting for his OK):
+1. Balance: neighbor asks for different errands, not every day, fame bonus smaller; ending thresholds around 15 / 25 days again (add a simulation test with all jobs).
+2. Street characters after your money (original archetypes: crypto-course seller, fixer, thief who takes pesos).
+3. Cell phone: calls with jobs; the cracked screen sometimes misreads the dollar.
+4. City that changes daily (parked cars, people).
+5. Sound (needs macroquad's `audio` feature and CC0 sounds: ask first).
+6. Crisis stages (currency controls, hyperinflation); yerba at the kiosk; encounter juice.
 
 ## Open questions
 

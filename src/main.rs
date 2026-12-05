@@ -2,7 +2,7 @@ mod arbolito;
 mod camera;
 mod delivery;
 mod dogs;
-// Temporary allow: yerba, the house and the endings are not connected yet.
+// Temporary allow: yerba is not sold yet.
 #[allow(dead_code)]
 mod economy;
 mod encounter;
@@ -15,6 +15,7 @@ mod quiniela;
 mod render;
 mod text;
 mod tile;
+mod ui;
 mod vehicle;
 mod wallet;
 
@@ -70,14 +71,17 @@ fn window_conf() -> Conf {
 async fn main() {
     let mut game = Game::new(map::neighborhood(), Player::new(START.0, START.1));
     game.start_intro();
-    render::preload_letters();
+    ui::preload_letters();
     let sheet = TileSheet::load();
     let dog_sheet = DogSheet::load();
     let wheels = WheelSheets::load();
     rand::srand(macroquad::miniquad::date::now() as u64);
 
-    // Off-screen canvas where the whole game is drawn at its real, small size.
-    let canvas = render_target(GAME_WIDTH as u32, GAME_HEIGHT as u32);
+    // Off-screen canvas where the whole game is drawn, then scaled to the window.
+    let canvas = render_target(
+        (GAME_WIDTH * ui::CANVAS_SCALE) as u32,
+        (GAME_HEIGHT * ui::CANVAS_SCALE) as u32,
+    );
     canvas.texture.set_filter(FilterMode::Nearest); // Keep pixels sharp when scaling.
 
     loop {
@@ -118,11 +122,17 @@ async fn main() {
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));
-        render::draw_status(game.day, game.wallet.balance(), game.dollars, game.energy);
+        ui::draw_status(
+            game.day,
+            game.wallet.balance(),
+            game.dollars,
+            game.energy,
+            game::DAILY_ENERGY,
+        );
         match game.state {
-            State::Walking => render::draw_hint(&text::hint(game.hint())),
-            State::Intro { page } => render::draw_dialog(text::INTRO[page]),
-            State::Reading { message, .. } => render::draw_dialog(message),
+            State::Walking => ui::draw_hint(&text::hint(game.hint())),
+            State::Intro { page } => ui::draw_dialog(text::INTRO[page]),
+            State::Reading { message, .. } => ui::draw_dialog(message),
             State::Payment { job, pesos } => {
                 let message = match job {
                     Job::Errand => text::neighbor_pays(pesos),
@@ -131,26 +141,28 @@ async fn main() {
                     Job::Dogs => text::vet_pays(pesos),
                     Job::Arbolito => text::changer_pays(pesos),
                 };
-                render::draw_dialog(&message);
+                ui::draw_dialog(&message);
             }
             State::NewDay { previous_rate } => {
-                render::draw_dialog(&text::new_day(previous_rate, game.dollar_rate));
+                ui::draw_dialog(&text::new_day(previous_rate, game.dollar_rate));
             }
             State::Hustling(shift) => {
-                render::draw_dialog(&text::shift(shift.pot, shift.risk(), shift.offering));
+                ui::draw_dialog(&text::shift(shift.pot, shift.risk(), shift.offering));
             }
             State::Shopping { vehicle, buy } => {
-                render::draw_dialog(&text::offer(vehicle, vehicle.price(game.day), buy));
+                ui::draw_dialog(&text::offer(vehicle, vehicle.price(game.day), buy));
             }
+            State::HouseOffer { buy } => ui::draw_dialog(&text::house_offer(buy)),
+            State::Finale(ending) => ui::draw_ending(&text::finale(ending, game.day)),
             State::Betting(choice) => {
-                render::draw_dialog(&text::betting(economy::bet_stake(game.day), choice));
+                ui::draw_dialog(&text::betting(economy::bet_stake(game.day), choice));
             }
-            State::BetResult { prize } => render::draw_dialog(&text::bet_result(prize)),
-            State::Caught { fine } => render::draw_dialog(&text::caught(fine)),
+            State::BetResult { prize } => ui::draw_dialog(&text::bet_result(prize)),
+            State::Caught { fine } => ui::draw_dialog(&text::caught(fine)),
             State::Exchanging { buy } => {
                 let rate = game.dollar_rate;
                 let (dollars, _) = economy::buy_dollars(game.wallet.balance(), rate);
-                render::draw_dialog(&text::bank_offer(rate, dollars, buy));
+                ui::draw_dialog(&text::bank_offer(rate, dollars, buy));
             }
             State::Fighting(fight) => sheet.draw_encounter(&fight),
         }

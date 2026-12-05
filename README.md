@@ -23,6 +23,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Walk dogs for the vet: pick up three, who follow you around, and fetch the one that runs away.
 - Do the pizza and the dog walk once and a shady job appears: changing money on the street. The more deals, the bigger the pot and the risk of an inspector.
 - Buy a bike and then a motorbike (in pesos), and finally a car (in dollars) at the vehicle shop, one per level. They make you faster and give pizzas more time.
+- Save US$100 and buy your house at the real estate office. The ending depends on how many days it took.
 - Bet at the quiniela, up to three times a day. The house has the edge.
 - Drink mate (M) to get energy back, up to twice a day.
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
@@ -71,12 +72,12 @@ Game rules do not depend on macroquad, so they are unit tested without opening a
 | `src/errand.rs`, `src/flyers.rs`, `src/delivery.rs`, `src/dogs.rs`, `src/arbolito.rs`, `src/vehicle.rs`, `src/quiniela.rs` | The paid jobs |
 | `src/economy.rs`, `src/wallet.rs` | Inflation rules and the player's money |
 | `src/text.rs` | Player-facing strings |
-| `src/render.rs` | All drawing, including automatic building and lawn edges |
+| `src/render.rs`, `src/ui.rs` | World drawing (with automatic building and lawn edges) and the interface |
 | `src/main.rs` | Input and game loop |
 
 ## Planned
 
-- Buying the house, with different endings, and things to buy.
+- Crisis events that change the rules, and more things to buy.
 - More encounters and everyday objects, each with a benefit and a drawback.
 - Interiors and more neighborhoods.
 - A web build (WebAssembly).

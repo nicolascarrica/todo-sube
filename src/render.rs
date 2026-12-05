@@ -11,6 +11,7 @@ use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
 use crate::text;
 use crate::tile::{Facade, Prop, Tile};
+use crate::ui::{self, CANVAS_SCALE};
 use crate::vehicle::Vehicle;
 
 /// Size of one tile in game pixels.
@@ -76,8 +77,6 @@ const NEIGHBOR_SPRITE: usize = 105;
 /// How many animation steps the water advances per second.
 const WAVE_STEPS_PER_SECOND: f64 = 2.0;
 
-const DIALOG_BORDER: Color = Color::new(0.17, 0.18, 0.26, 1.0);
-const DIALOG_FILL: Color = Color::new(0.96, 0.96, 0.93, 1.0);
 const ENCOUNTER_BACKGROUND: Color = Color::new(0.74, 0.82, 0.86, 1.0);
 const COUNTER: Color = Color::new(0.55, 0.37, 0.25, 1.0);
 const METER: Color = Color::new(0.25, 0.75, 0.45, 1.0);
@@ -195,6 +194,16 @@ fn look(facade: Facade) -> Look {
             window: Window::One(391),
             upper_window: 364,
             awning: true,
+            vent: false,
+        },
+        Facade::Realty => Look {
+            roof: TAN_ROOF,
+            wall: RED_WALL,
+            floors: 2,
+            door: 285,
+            window: Window::One(364),
+            upper_window: 337,
+            awning: false,
             vent: false,
         },
         Facade::Chalet => Look {
@@ -526,50 +535,30 @@ impl TileSheet {
         draw_bar(text::PAPERWORK, fight.paperwork, MAX_PAPERWORK, 8.0, 8.0);
         draw_bar(text::PATIENCE, fight.patience, MAX_PATIENCE, 128.0, 68.0);
 
-        draw_box(96.0);
+        ui::frame(2.0, 96.0, GAME_WIDTH - 4.0, GAME_HEIGHT - 97.0);
         match fight.phase {
             Phase::Choosing => {
                 for (index, action) in Action::ALL.iter().enumerate() {
-                    let baseline = 109.0 + index as f32 * 12.0;
+                    let baseline = 108.0 + index as f32 * 11.0;
                     if index == fight.cursor {
-                        draw_rectangle(10.0, baseline - 7.0, 5.0, 5.0, DIALOG_BORDER);
+                        draw_rectangle(12.0, baseline - 6.0, 4.0, 4.0, ui::INK);
                     }
                     let color = if fight.is_available(*action) {
-                        DIALOG_BORDER
+                        ui::INK
                     } else {
                         GRAY
                     };
-                    draw_text(action.label(), 22.0, baseline, 16.0, color);
+                    ui::write(action.label(), 22.0, baseline, color);
                 }
             }
             Phase::Report { player, clerk } => {
                 let lines = player.lines().chain(clerk.into_iter().flat_map(str::lines));
                 for (index, line) in lines.enumerate() {
-                    draw_text(line, 8.0, 112.0 + index as f32 * 13.0, 16.0, DIALOG_BORDER);
+                    ui::write(line, 12.0, 112.0 + index as f32 * 11.0, ui::INK);
                 }
             }
         }
     }
-}
-
-/// Shows the day, money and energy, in the top-left corner.
-pub fn draw_status(day: u32, pesos: u64, dollars: u64, energy: u32) {
-    let status = text::status(day, pesos, dollars, energy);
-    let width = measure_text(&status, None, 16, 1.0).width.ceil() + 8.0;
-    draw_rectangle(2.0, 2.0, width, 14.0, DIALOG_BORDER);
-    draw_rectangle(3.0, 3.0, width - 2.0, 12.0, DIALOG_FILL);
-    draw_text(&status, 6.0, 13.0, 16.0, DIALOG_BORDER);
-}
-
-/// The size of every text in the game.
-const TEXT_SIZE: u16 = 16;
-
-/// Prepares every letter the game can show, before the first frame. macroquad
-/// otherwise adds letters as they first appear, and when its letter texture has
-/// to grow in the middle of the game, text turns into black squares.
-pub fn preload_letters() {
-    let letters: Vec<char> = (' '..='~').chain("áéíóúÁÉÍÓÚñÑüÜ¿¡".chars()).collect();
-    get_default_font().populate_font_cache(&letters, TEXT_SIZE);
 }
 
 /// How many pixels higher the rider sits than someone standing.
@@ -698,32 +687,15 @@ impl DogSheet {
     }
 }
 
-/// Shows what to do next in a strip along the bottom of the screen.
-pub fn draw_hint(message: &str) {
-    let top = GAME_HEIGHT - 16.0;
-    draw_rectangle(2.0, top, GAME_WIDTH - 4.0, 14.0, DIALOG_BORDER);
-    draw_rectangle(3.0, top + 1.0, GAME_WIDTH - 6.0, 12.0, DIALOG_FILL);
-    draw_text(message, 6.0, top + 11.0, 16.0, DIALOG_BORDER);
-}
-
 /// A titled meter, such as the player's patience.
 fn draw_bar(title: &str, value: u32, max: u32, x: f32, y: f32) {
     const WIDTH: f32 = 104.0;
-    draw_rectangle(x, y, WIDTH, 26.0, DIALOG_BORDER);
-    draw_rectangle(x + 1.0, y + 1.0, WIDTH - 2.0, 24.0, DIALOG_FILL);
-    let label = format!("{title} {value}");
-    draw_text(&label, x + 4.0, y + 11.0, 16.0, DIALOG_BORDER);
-    let full = WIDTH - 8.0;
-    draw_rectangle(x + 4.0, y + 16.0, full, 6.0, DIALOG_BORDER);
+    ui::frame(x, y, WIDTH, 26.0);
+    ui::write(&format!("{title} {value}"), x + 7.0, y + 12.0, ui::INK);
+    let full = WIDTH - 14.0;
+    draw_rectangle(x + 7.0, y + 16.0, full, 5.0, ui::INK);
     let filled = (full * value as f32 / max as f32).round();
-    draw_rectangle(x + 4.0, y + 16.0, filled, 6.0, METER);
-}
-
-/// A framed box from `top` to the bottom of the screen.
-fn draw_box(top: f32) {
-    let height = GAME_HEIGHT - top;
-    draw_rectangle(0.0, top, GAME_WIDTH, height, DIALOG_BORDER);
-    draw_rectangle(2.0, top + 2.0, GAME_WIDTH - 4.0, height - 4.0, DIALOG_FILL);
+    draw_rectangle(x + 7.0, y + 16.0, filled, 5.0, METER);
 }
 
 /// A camera that draws onto `canvas` the part of the world around `position` (in tiles).
@@ -758,11 +730,10 @@ fn draw_signs(map: &Map) {
                 .last()
                 .unwrap_or(row);
             let name = text::sign(*place);
-            let width = measure_text(name, None, 16, 1.0).width.ceil();
+            let width = ui::text_width(name) + 6.0;
             let x = ((column as f32 + 0.5) * TILE_SIZE - width / 2.0).round();
-            let y = roof_row as f32 * TILE_SIZE - 3.0;
-            draw_rectangle(x - 3.0, y, width + 6.0, 13.0, DIALOG_BORDER);
-            draw_text(name, x, y + 10.0, 16.0, DIALOG_FILL);
+            let y = roof_row as f32 * TILE_SIZE + 1.0;
+            ui::tag(name, x, y);
         }
     }
 }
@@ -856,28 +827,14 @@ fn draw_waves(x: f32, y: f32, time: f64) {
     }
 }
 
-/// Draws a dialog box over the bottom of the virtual screen.
-pub fn draw_dialog(message: &str) {
-    const HEIGHT: f32 = 48.0;
-    const LINE_HEIGHT: f32 = 12.0;
-    const FONT_SIZE: f32 = 16.0;
-    let top = GAME_HEIGHT - HEIGHT;
-
-    draw_box(top);
-
-    for (index, line) in message.lines().enumerate() {
-        // The y coordinate of text is its baseline, not its top.
-        let baseline = top + 14.0 + index as f32 * LINE_HEIGHT;
-        draw_text(line, 8.0, baseline, FONT_SIZE, DIALOG_BORDER);
-    }
-}
-
 /// Draws the virtual screen onto the window, centered and scaled by a whole number
 /// so every game pixel has the same size. The unused area stays black.
 pub fn draw_to_window(screen: &Texture2D) {
-    let fit = f32::min(screen_width() / GAME_WIDTH, screen_height() / GAME_HEIGHT);
-    let scale = fit.floor().max(1.0);
-    let size = vec2(GAME_WIDTH * scale, GAME_HEIGHT * scale);
+    let canvas = vec2(GAME_WIDTH, GAME_HEIGHT) * CANVAS_SCALE;
+    let fit = f32::min(screen_width() / canvas.x, screen_height() / canvas.y);
+    // A window smaller than the canvas shrinks it instead of cutting it.
+    let scale = if fit < 1.0 { fit } else { fit.floor() };
+    let size = canvas * scale;
     let x = ((screen_width() - size.x) / 2.0).floor();
     let y = ((screen_height() - size.y) / 2.0).floor();
 

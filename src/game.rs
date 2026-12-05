@@ -2,8 +2,8 @@ use crate::arbolito::Shift;
 use crate::delivery::Delivery;
 use crate::dogs::DogWalk;
 use crate::economy::{
-    bet_stake, buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, errand_pay,
-    flyers_pay, street_deal_gain,
+    bet_stake, buy_dollars, delivery_pay, dog_walk_pay, dollar_rate, dollar_trend, ending,
+    errand_pay, flyers_pay, street_deal_gain, Ending, HOUSE_PRICE_DOLLARS,
 };
 use crate::encounter::{Action, Encounter, Outcome, Phase};
 use crate::errand::Errand;
@@ -50,6 +50,7 @@ pub enum Hint {
     CatchDog { at: (usize, usize) },
     ReturnDogs,
     VisitChanger,
+    BuyHouse,
     DrinkMate,
     Sleep,
 }
@@ -79,6 +80,10 @@ pub enum State {
     Betting(Choice),
     /// The result of a bet: what came back, zero if lost.
     BetResult { prize: u64 },
+    /// The real estate office offers the house. `buy` is the highlighted answer.
+    HouseOffer { buy: bool },
+    /// The house is bought: how the story ends.
+    Finale(Ending),
     /// A turn-based encounter takes over the screen.
     Fighting(Encounter),
 }
@@ -96,7 +101,7 @@ pub const CHANGER: (usize, usize) = (16, 15);
 pub const START: (usize, usize) = (4, 5);
 
 /// How many activities the player can do before having to sleep.
-const DAILY_ENERGY: u32 = 2;
+pub const DAILY_ENERGY: u32 = 2;
 /// How many mates give energy back each day.
 const DAILY_MATES: u32 = 2;
 /// The inspector keeps this fraction of the player's pesos: one in four.
@@ -154,6 +159,7 @@ pub struct Game {
     /// The best vehicle owned.
     pub vehicle: Option<Vehicle>,
     pub bets_left: u32,
+    pub owns_house: bool,
     /// Starts at 1 and advances only by sleeping.
     pub day: u32,
     errands_completed: u32,
@@ -189,6 +195,7 @@ impl Game {
             changer_open: false,
             vehicle: None,
             bets_left: DAILY_BETS,
+            owns_house: false,
             day: 1,
             errands_completed: 0,
             wallet: Wallet::new(),
@@ -212,6 +219,8 @@ impl Game {
                 (None, Some(owner)) => Hint::PickUpDog { owner },
                 (None, None) => Hint::ReturnDogs,
             }
+        } else if !self.owns_house && self.dollars >= HOUSE_PRICE_DOLLARS {
+            Hint::BuyHouse
         } else if self.errand == Errand::Stamped {
             Hint::CollectFromNeighbor
         } else if self.flyers.all_delivered() {
@@ -245,6 +254,8 @@ impl Game {
             | State::Hustling(_)
             | State::Shopping { .. }
             | State::Betting(_)
+            | State::HouseOffer { .. }
+            | State::Finale(_)
             | State::BetResult { .. }
             | State::Caught { .. }
             | State::Reading { .. }
@@ -359,7 +370,9 @@ impl Game {
 
     fn arrive_at(&mut self, place: Place) {
         let (message, then) = match place {
+            Place::Home if self.owns_house => (text::OWN_HOME, Then::Sleep),
             Place::Home => (text::HOME, Then::Sleep),
+            Place::Realty => return self.visit_realty(),
             Place::Vet => return self.visit_vet(),
             Place::Kiosk => return self.visit_kiosk(),
             Place::Pizzeria => return self.visit_pizzeria(),
@@ -493,6 +506,26 @@ impl Game {
     #[cfg(debug_assertions)]
     pub fn cheat_energy(&mut self) {
         self.energy = DAILY_ENERGY;
+    }
+
+    fn visit_realty(&mut self) {
+        if self.owns_house {
+            self.read(text::REALTY_SOLD);
+        } else if self.dollars < HOUSE_PRICE_DOLLARS {
+            self.read(text::REALTY_TOO_POOR);
+        } else {
+            self.state = State::HouseOffer { buy: false };
+        }
+    }
+
+    /// Pays for the house. The ending depends on how many days it took.
+    fn buy_house(&mut self) {
+        let Some(left) = self.dollars.checked_sub(HOUSE_PRICE_DOLLARS) else {
+            return;
+        };
+        self.dollars = left;
+        self.owns_house = true;
+        self.state = State::Finale(ending(self.day));
     }
 
     /// Opens the betting menu, if the player may still bet today.
@@ -757,7 +790,7 @@ impl Game {
     pub fn navigate(&mut self, direction: Direction) {
         match &mut self.state {
             State::Hustling(shift) => shift.offering = !shift.offering,
-            State::Shopping { buy, .. } => *buy = !*buy,
+            State::Shopping { buy, .. } | State::HouseOffer { buy } => *buy = !*buy,
             State::Betting(choice) => match direction {
                 Direction::Up | Direction::Left => *choice = choice.previous(),
                 Direction::Down | Direction::Right => *choice = choice.next(),
@@ -765,6 +798,7 @@ impl Game {
             State::Intro { .. }
             | State::Caught { .. }
             | State::BetResult { .. }
+            | State::Finale(_)
             | State::Walking
             | State::Reading { .. }
             | State::Payment { .. }
@@ -826,7 +860,9 @@ impl Game {
                 let choice = *choice;
                 self.bet(choice, rolls.0);
             }
-            State::BetResult { .. } => self.state = State::Walking,
+            State::BetResult { .. } | State::Finale(_) => self.state = State::Walking,
+            State::HouseOffer { buy: true } => self.buy_house(),
+            State::HouseOffer { buy: false } => self.state = State::Walking,
             State::Fighting(fight) => match fight.phase {
                 Phase::Choosing => fight.act(Action::ALL[fight.cursor], rolls.0, rolls.1),
                 Phase::Report { .. } => match fight.result() {
@@ -1253,6 +1289,30 @@ mod tests {
         assert_eq!(game.riding(), Some(Vehicle::Bike));
         game.vehicle = Some(Vehicle::Moto);
         assert_eq!(game.riding(), Some(Vehicle::Moto));
+    }
+
+    #[test]
+    fn buying_the_house_ends_the_story_according_to_the_day() {
+        let mut game = game_next_to_neighbor();
+        game.day = 20;
+        game.dollars = HOUSE_PRICE_DOLLARS + 3;
+        assert_eq!(game.hint(), Hint::BuyHouse);
+        game.arrive_at(Place::Realty);
+        game.navigate(Direction::Down);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Finale(Ending::Damp));
+        assert_eq!(game.dollars, 3);
+        assert!(game.owns_house);
+        game.confirm(NO_ROLLS);
+        assert_eq!(game.state, State::Walking);
+    }
+
+    #[test]
+    fn the_house_is_not_sold_short() {
+        let mut game = game_next_to_neighbor();
+        game.dollars = HOUSE_PRICE_DOLLARS - 1;
+        game.arrive_at(Place::Realty);
+        assert!(matches!(game.state, State::Reading { .. }));
     }
 
     #[test]

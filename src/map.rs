@@ -16,9 +16,10 @@ pub type Map = [[Tile; MAP_COLS]; MAP_ROWS];
 /// `z` crosswalk  `Z` crosswalk over a street going up and down
 /// walls: `1` house  `2` kiosk  `3` office  `4` bank  `5` apartments
 ///        `6` pizzeria  `7` vet  `8` chalet
-///        `9` vehicle agency  `0` betting shop
+///        `9` vehicle agency  `0` betting shop  `R` real estate office
 /// doors: `H` home  `K` kiosk  `V` paperwork window  `B` bank
 ///        `E` apartment building  `P` pizzeria  `Q` vet  `C` chalet  `A` agency  `L` betting shop
+///        `I` real estate office
 /// `l` lamp  `b` bench  `t` bin  `s` bus stop  `c` yellow car  `r` red car
 /// `i` traffic light  `m` mailbox  `h` hydrant  `x` crate  `f` fence
 /// `p` `q` people
@@ -33,10 +34,10 @@ const TOWN: [&str; MAP_ROWS] = [
     "T-------z===z----------z===z-----z===z-------T",
     "T==r====z===z====c=====z===z==c==z===z===r===T",
     "T..l...i.ZZZ.s....l...i.ZZZ.i...l.ZZZ.i....l.T",
-    "T...ggggg=:=444444.55555=:=..T.T..=:=.gggggggT",
-    "T999ggggg=:=444444.55555=:=.88888.=:=.gggggggT",
-    "T999gwwwg=:=444444.55555=:=.88888.=:=.ggwwwggT",
-    "T9A9gwwwg=:=44B444.55E55=:=.88C88.=:=.ggwwwggT",
+    "T....RRRR=:=444444.55555=:=..T.T..=:=.gggggggT",
+    "T999.RRRR=:=444444.55555=:=.88888.=:=.gggggggT",
+    "T999.RIRR=:=444444.55555=:=.88888.=:=.ggwwwggT",
+    "T9A9.....=:=44B444.55E55=:=.88C88.=:=.ggwwwggT",
     "TT..ggggg=:=......t.....=:=......q=:=.gggggggT",
     "T.b.ggggg=:=xx.....T...m=:=.ff.ff.=:=.gggggggT",
     "T........ZZZ............ZZZ.......ZZZ...b....T",
@@ -96,9 +97,11 @@ fn tile_for(symbol: char) -> Tile {
         '8' => Tile::Wall(Facade::Chalet),
         '9' => Tile::Wall(Facade::Agency),
         '0' => Tile::Wall(Facade::Quiniela),
+        'R' => Tile::Wall(Facade::Realty),
         'H' => Tile::Door(Place::Home),
         'A' => Tile::Door(Place::Agency),
         'L' => Tile::Door(Place::Quiniela),
+        'I' => Tile::Door(Place::Realty),
         'K' => Tile::Door(Place::Kiosk),
         'V' => Tile::Door(Place::PaperworkWindow),
         'B' => Tile::Door(Place::Bank),

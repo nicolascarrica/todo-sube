@@ -11,6 +11,7 @@ pub enum Facade {
     Chalet,
     Agency,
     Quiniela,
+    Realty,
 }
 
 /// The places the player can go into.
@@ -30,6 +31,8 @@ pub enum Place {
     Agency,
     /// The betting shop.
     Quiniela,
+    /// Where the house is bought.
+    Realty,
 }
 
 impl Place {
@@ -46,6 +49,7 @@ impl Place {
             Place::Chalet => Facade::Chalet,
             Place::Agency => Facade::Agency,
             Place::Quiniela => Facade::Quiniela,
+            Place::Realty => Facade::Realty,
         }
     }
 }

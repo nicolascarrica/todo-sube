@@ -1,6 +1,7 @@
 //! Every string the player sees, in Rioplatense Spanish.
 //! Line breaks are manual: keep lines under about 28 characters so they fit on screen.
 
+use crate::economy::Ending;
 use crate::game::Hint;
 use crate::quiniela::Choice;
 use crate::tile::Place;
@@ -36,6 +37,7 @@ pub fn hint(hint: Hint) -> String {
         Hint::PickUpDog { owner } => return format!("Buscá un perro: {}", sign(owner)),
         Hint::CatchDog { at } => hideout(at),
         Hint::ReturnDogs => "Volvé a la VETERINARIA",
+        Hint::BuyHouse => "¡Tenés US$100! INMOBILIARIA",
         Hint::VisitChanger => "Changa turbia: cerca del BANCO",
         Hint::DrinkMate => "Sin energía: tomá un mate (M)",
         Hint::Sleep => "Sin energía: andá a TU CASA",
@@ -65,6 +67,7 @@ pub fn sign(place: Place) -> &'static str {
         Place::Chalet => "CHALET",
         Place::Agency => "VEHÍCULOS",
         Place::Quiniela => "QUINIELA",
+        Place::Realty => "INMOBILIARIA",
     }
 }
 
@@ -73,15 +76,35 @@ pub const NEIGHBOR_OFFER: &str = "¿Me hacés un trámite en\nla Ventanilla 3?\n
 pub const NEIGHBOR_WAITING: &str = "¿Y? ¿Ya lo sellaron?";
 /// Shown when the neighbor pays.
 pub fn neighbor_pays(pesos: u64) -> String {
+    let pesos = thousands(pesos);
     format!("¡Un genio!\nAcá tenés ${pesos}.")
 }
 pub const NEIGHBOR_THANKS: &str = "Hoy no tengo más nada.\nPasá mañana, corazón.";
+
+// Real estate office and endings
+pub const REALTY_TOO_POOR: &str = "\"La casa sale US$100.\nVolvé con los billetes.\"";
+pub const REALTY_SOLD: &str = "\"Ya te vendí una.\nNo abuses de la suerte.\"";
+pub const OWN_HOME: &str = "TU casa. Tuya de verdad.\nTe tirás a dormir...";
+pub fn house_offer(buy: bool) -> String {
+    let (no, yes) = if buy { (" ", ">") } else { (">", " ") };
+    format!("Casa: US$100. ¿Firmás?\n{no} No\n{yes} Sí")
+}
+/// The last screen. `day` is when the house was bought.
+pub fn finale(ending: Ending, day: u32) -> String {
+    let story = match ending {
+        Ending::Great => "¡Y encima es linda!\nSos leyenda en el pueblo.",
+        Ending::Damp => "Tiene humedad en todas\nlas paredes. Pero es tuya.",
+        Ending::ForTheGrandchildren => "La van a disfrutar\ntus nietos. Con suerte.",
+    };
+    format!("¡CASA PROPIA!\nDía {day}.\n\n{story}\n\nZ: seguir jugando")
+}
 
 // Betting shop
 pub const BETS_OVER: &str = "\"Por hoy ya está.\nMañana volvés a perder.\"";
 pub const BETS_TOO_POOR: &str = "\"Sin plata no hay suerte.\"";
 /// The betting menu. Only the highlighted option is shown.
 pub fn betting(stake: u64, choice: Choice) -> String {
+    let stake = thousands(stake);
     let option = match choice {
         Choice::Head => "A la cabeza (x7)",
         Choice::Prizes => "A los premios (x2)",
@@ -93,7 +116,7 @@ pub fn bet_result(prize: u64) -> String {
     if prize == 0 {
         "Salió cualquier número.\nPerdiste la jugada.".to_owned()
     } else {
-        format!("¡SALIÓ! Cobrás\n${prize}.")
+        format!("¡SALIÓ! Cobrás\n${}.", thousands(prize))
     }
 }
 
@@ -110,7 +133,7 @@ pub fn offer(vehicle: Vehicle, price: Price, buy: bool) -> String {
         Vehicle::Car => "Auto",
     };
     let price = match price {
-        Price::Pesos(pesos) => format!("${pesos}"),
+        Price::Pesos(pesos) => format!("${}", thousands(pesos)),
         Price::Dollars(dollars) => format!("US${dollars}"),
     };
     format!("{name}: {price}. ¿Llevás?\n{no} No\n{yes} Sí")
@@ -136,15 +159,18 @@ pub const CHANGER_BUSY: &str = "\"Con eso encima llamás\nla atención. Volvé l
 pub const CHANGER_TIRED: &str = "\"Dormido no me servís.\"";
 /// The choice during a shift, with a mark on the highlighted answer.
 pub fn shift(pot: u64, risk: u32, offering: bool) -> String {
+    let pot = thousands(pot);
     let (offer, leave) = if offering { (">", " ") } else { (" ", ">") };
     format!("Pozo ${pot}  Riesgo {risk}%\n{offer} ¡Cambio, cambio!\n{leave} Plantarse")
 }
 /// Shown when the inspector arrives.
 pub fn caught(fine: u64) -> String {
+    let fine = thousands(fine);
     format!("¡El inspector! Perdés el\npozo y una multa de\n${fine}.")
 }
 /// Shown when a shift ends well.
 pub fn changer_pays(pesos: u64) -> String {
+    let pesos = thousands(pesos);
     format!("Te vas silbando bajito\ncon ${pesos}.")
 }
 
@@ -164,11 +190,13 @@ pub const DOG_ESCAPED: &str = "¡Uy! Con tanto tirón\nse te escapó uno.";
 pub const DOG_CAUGHT: &str = "¡Lo agarraste!\nTe mira como si nada.";
 /// Shown when the vet pays.
 pub fn vet_pays(pesos: u64) -> String {
+    let pesos = thousands(pesos);
     format!("\"Llegaron enteros.\"\nTomá ${pesos}.")
 }
 pub const CHALET: &str = "Ladra un perro.\nNo atiende nadie.";
 /// Shown when a customer pays for a pizza.
 pub fn customer_pays(pesos: u64) -> String {
+    let pesos = thousands(pesos);
     format!("\"¡Calentita!\"\nTe pagan ${pesos}.")
 }
 
@@ -181,16 +209,35 @@ pub fn new_day(previous_rate: u64, rate: u64) -> String {
         std::cmp::Ordering::Less => "Bajó",
         std::cmp::Ordering::Equal => "Quedó",
     };
-    format!("¡Buen día!\n{change} el dólar: ${rate}.")
+    format!("¡Buen día!\n{change} el dólar: ${}.", thousands(rate))
 }
-/// The line at the top of the screen.
-pub fn status(day: u32, pesos: u64, dollars: u64, energy: u32) -> String {
-    format!("Día {day}  ${pesos}  US${dollars}  Energía {energy}")
+/// The day counter in the status panel.
+pub fn day(day: u32) -> String {
+    format!("Día {day}")
+}
+
+/// The money panel.
+pub fn money(pesos: u64, dollars: u64) -> String {
+    format!("${}  US${}", thousands(pesos), thousands(dollars))
+}
+
+/// Writes a number the Argentine way, with dots: 1234567 is "1.234.567".
+fn thousands(number: u64) -> String {
+    let digits = number.to_string();
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push('.');
+        }
+        grouped.push(digit);
+    }
+    grouped
 }
 pub const BANK_TOO_POOR: &str = "Banco. No te alcanza\nni para un dólar.";
 pub const BANK_BOUGHT: &str = "Dólares al colchón.\nDe ahí no se mueven.";
 /// The bank's question, with a mark on the highlighted answer.
 pub fn bank_offer(rate: u64, dollars: u64, buy: bool) -> String {
+    let rate = thousands(rate);
     let (no, yes) = if buy { (" ", ">") } else { (">", " ") };
     format!("Dólar ${rate}. ¿Comprás {dollars}?\n{no} No\n{yes} Sí")
 }
@@ -203,6 +250,7 @@ pub const FLYER_AT_BANK: &str = "Dejás un volante en la\nfila. Lo usan de abani
 pub const FLYER_AT_BUILDING: &str = "Pasás un volante por abajo\nde la puerta.";
 /// Shown when the kiosk pays.
 pub fn kiosk_pays(pesos: u64) -> String {
+    let pesos = thousands(pesos);
     format!("\"Bien ahí, pibe.\"\nTomá ${pesos}.")
 }
 pub const BUILDING: &str = "El portero eléctrico\nno anda. Como siempre.";
@@ -246,3 +294,16 @@ pub const CLERK_LUNCH: &str = "\"Vuelvo en 5 minutos.\"";
 
 pub const WON: &str = "¡PUM! Sello puesto.\nTrámite terminado.";
 pub const LOST: &str = "Te quedaste sin\npaciencia. Volvé mañana.";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn thousands_are_separated_with_dots() {
+        assert_eq!(thousands(0), "0");
+        assert_eq!(thousands(950), "950");
+        assert_eq!(thousands(7500), "7.500");
+        assert_eq!(thousands(1234567), "1.234.567");
+    }
+}
