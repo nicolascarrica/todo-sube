@@ -20,7 +20,7 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 - Hand out flyers for the kiosk: safer than paperwork, but it pays less.
 - Turn your pesos into dollars at the bank before inflation eats them. The dollar goes up and down every day.
 - Do both jobs once and the east side of town opens, with a pizzeria: ride the delivery before the pizza goes cold.
-- Walk dogs for the vet: pick up three, and fetch the one that runs away.
+- Walk dogs for the vet: pick up three, who follow you around, and fetch the one that runs away.
 - You have energy for two activities a day. Sleep at home to start a new day, with higher prices and pay.
 
 | Action | Effect |

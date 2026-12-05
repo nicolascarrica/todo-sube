@@ -75,7 +75,8 @@ A Game Boy Advance–style RPG about trying to get ahead in Argentina. The playe
 ## Next steps (one at a time, in this order unless he says otherwise)
 
 1. Done: dog sprite.
-2. Richer map, closer to `assets/Sample.png`: facades with several floors, awnings, traffic lights, fences, more people.
+2. Written, not committed, waiting for Nicolas to play it: two-floor facades (every building one row taller in the map) and picked-up dogs follow the player.
+   Still to do for a richer map, closer to `assets/Sample.png`: awnings, traffic lights, fences, more people.
 3. Levels, then the arbolito job, then buyable vehicles (one per level).
 4. Buy the house with US$100 and show the ending (the intro already promises it). Re-tune ending days.
 5. Crisis events; kiosk sells yerba (3 sips per packet, about US$1).

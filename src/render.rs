@@ -6,6 +6,7 @@ use macroquad::prelude::*;
 
 use crate::camera::camera_start;
 use crate::encounter::{Action, Encounter, Phase, MAX_PAPERWORK, MAX_PATIENCE};
+use crate::game::{Follower, Game, NEIGHBOR};
 use crate::map::{Map, MAP_COLS, MAP_ROWS};
 use crate::player::Direction;
 use crate::text;
@@ -45,7 +46,12 @@ const GRAY_ROOF_TOP: usize = 89;
 const GRAY_ROOF_BOTTOM: usize = 143;
 const ORANGE_FRONT: usize = 206;
 const RED_FRONT: usize = 98;
-const WINDOW: usize = 364;
+const ORANGE_UPPER: usize = 125;
+const RED_UPPER: usize = 17;
+const ORANGE_WINDOW: usize = 445;
+const RED_WINDOW: usize = 364;
+const ORANGE_UPPER_WINDOW: usize = 417;
+const RED_UPPER_WINDOW: usize = 336;
 const PLAYER_LEFT: usize = 23;
 const PLAYER_DOWN: usize = 24;
 const PLAYER_UP: usize = 25;
@@ -62,6 +68,16 @@ const ENCOUNTER_BACKGROUND: Color = Color::new(0.74, 0.82, 0.86, 1.0);
 const COUNTER: Color = Color::new(0.55, 0.37, 0.25, 1.0);
 const METER: Color = Color::new(0.25, 0.75, 0.45, 1.0);
 const FOAM: Color = Color::new(1.0, 1.0, 1.0, 0.6);
+
+/// The tiles that give a building its style.
+struct Look {
+    roof_top: usize,
+    roof_bottom: usize,
+    upper: usize,
+    front: usize,
+    upper_window: usize,
+    window: usize,
+}
 
 /// The image that holds every tile and character.
 pub struct TileSheet {
@@ -102,15 +118,11 @@ impl TileSheet {
 
     /// Draws the whole neighborhood and the people in it, back to front, so that
     /// tall things cover whoever stands behind them.
-    pub fn draw_world(
-        &self,
-        map: &Map,
-        neighbor: (usize, usize),
-        facing: Direction,
-        position: (f32, f32),
-        frame: usize,
-        time: f64,
-    ) {
+    pub fn draw_world(&self, game: &Game, dogs: &DogSheet, time: f64) {
+        let map = &game.map;
+        let position = game.visual_position();
+        let followers = game.followers();
+        let loose = game.dogs.and_then(|walk| walk.loose_dog().zip(walk.loose));
         for (row, tiles) in map.iter().enumerate() {
             for (column, tile) in tiles.iter().enumerate() {
                 self.draw_ground(map, *tile, column, row, time);
@@ -122,11 +134,19 @@ impl TileSheet {
             for (column, tile) in tiles.iter().enumerate() {
                 self.draw_object(*tile, column, row);
             }
-            if row == neighbor.1 {
-                self.draw_neighbor(neighbor);
+            if row == NEIGHBOR.1 {
+                self.draw_neighbor(NEIGHBOR);
+            }
+            if let Some((dog, at)) = loose.filter(|(_, at)| at.1 == row) {
+                dogs.draw_sitting(dog, (at.0 as f32, at.1 as f32), false, time);
+            }
+            for follower in &followers {
+                if follower.position.1.round() as usize == row {
+                    dogs.draw_follower(follower, time);
+                }
             }
             if row == player_row {
-                self.draw_player(facing, position, frame);
+                self.draw_player(game.player.facing, position, game.walk_frame());
             }
         }
 
@@ -200,30 +220,50 @@ impl TileSheet {
         self.draw(index, column as f32 * TILE_SIZE, row as f32 * TILE_SIZE);
     }
 
-    /// Draws part of a building: its lowest row is the front, the rest is roof.
+    /// Draws part of a building: its two lowest rows are the front, the rest is roof.
     fn draw_building(&self, map: &Map, column: usize, row: usize) {
         let x = column as f32 * TILE_SIZE;
         let y = row as f32 * TILE_SIZE;
         let sides = Sides::find(map, column, row, is_building);
-        let (roof_top, roof_bottom, front) = match facade_at(map, column, row) {
-            Facade::Orange => (TAN_ROOF_TOP, TAN_ROOF_BOTTOM, ORANGE_FRONT),
-            Facade::Red => (GRAY_ROOF_TOP, GRAY_ROOF_BOTTOM, RED_FRONT),
+        let look = match facade_at(map, column, row) {
+            Facade::Orange => Look {
+                roof_top: TAN_ROOF_TOP,
+                roof_bottom: TAN_ROOF_BOTTOM,
+                upper: ORANGE_UPPER,
+                front: ORANGE_FRONT,
+                upper_window: ORANGE_UPPER_WINDOW,
+                window: ORANGE_WINDOW,
+            },
+            Facade::Red => Look {
+                roof_top: GRAY_ROOF_TOP,
+                roof_bottom: GRAY_ROOF_BOTTOM,
+                upper: RED_UPPER,
+                front: RED_FRONT,
+                upper_window: RED_UPPER_WINDOW,
+                window: RED_WINDOW,
+            },
         };
 
         let is_front = !sides.below;
+        // The floor right above the front: the row below it is the last one.
+        let is_upper = sides.below && (row + 2 >= MAP_ROWS || !is_building(map[row + 2][column]));
         let base = if is_front {
-            front
+            look.front
+        } else if is_upper {
+            look.upper
         } else if !sides.above {
-            roof_top
+            look.roof_top
         } else {
-            roof_bottom
+            look.roof_bottom
         };
         self.draw(base + sides.horizontal(), x, y);
 
         if matches!(map[row][column], Tile::Door(_)) {
             self.draw(DOOR, x, y);
         } else if is_front {
-            self.draw(WINDOW, x, y);
+            self.draw(look.window, x, y);
+        } else if is_upper {
+            self.draw(look.upper_window, x, y);
         }
     }
 
@@ -310,40 +350,73 @@ pub fn preload_letters() {
     get_default_font().populate_font_cache(&letters, TEXT_SIZE);
 }
 
-/// The row of the dog sheet where it sits wagging its tail.
+/// Rows of the dog sheets, which hold 16x16 frames.
+const DOG_RUNNING_ROW: usize = 1;
+const DOG_RUNNING_FRAMES: usize = 6;
 const DOG_SITTING_ROW: usize = 2;
 const DOG_SITTING_FRAMES: usize = 4;
-const DOG_FRAMES_PER_SECOND: f64 = 6.0;
+const DOG_RUNNING_FRAMES_PER_SECOND: f64 = 12.0;
+const DOG_SITTING_FRAMES_PER_SECOND: f64 = 6.0;
 
-/// The runaway dog. It has its own sheet of 16x16 frames.
+/// The dogs. Each color has its own sheet, in the order of `dogs::OWNERS`.
 pub struct DogSheet {
-    texture: Texture2D,
+    colors: [Texture2D; 3],
 }
 
 impl DogSheet {
     pub fn load() -> Self {
-        let bytes = include_bytes!("../assets/dog/spritesheet_brown.png");
-        let texture = Texture2D::from_file_with_format(bytes, None);
-        texture.set_filter(FilterMode::Nearest);
-        DogSheet { texture }
+        let load = |bytes: &[u8]| {
+            let texture = Texture2D::from_file_with_format(bytes, None);
+            texture.set_filter(FilterMode::Nearest);
+            texture
+        };
+        DogSheet {
+            colors: [
+                load(include_bytes!("../assets/dog/spritesheet_brown.png")),
+                load(include_bytes!("../assets/dog/spritesheet_black.png")),
+                load(include_bytes!("../assets/dog/spritesheet_white.png")),
+            ],
+        }
     }
 
-    /// Draws the sitting dog on a tile, in world pixels. `time` drives the tail.
-    pub fn draw(&self, (column, row): (usize, usize), time: f64) {
-        let frame = (time * DOG_FRAMES_PER_SECOND) as usize % DOG_SITTING_FRAMES;
+    fn draw_follower(&self, follower: &Follower, time: f64) {
+        if follower.moving {
+            let frame = (time * DOG_RUNNING_FRAMES_PER_SECOND) as usize % DOG_RUNNING_FRAMES;
+            let cell = (frame, DOG_RUNNING_ROW);
+            self.draw_frame(follower.dog, cell, follower.position, follower.facing_left);
+        } else {
+            self.draw_sitting(follower.dog, follower.position, follower.facing_left, time);
+        }
+    }
+
+    /// A dog sitting and wagging its tail. `position` is in tiles.
+    fn draw_sitting(&self, dog: usize, position: (f32, f32), facing_left: bool, time: f64) {
+        let frame = (time * DOG_SITTING_FRAMES_PER_SECOND) as usize % DOG_SITTING_FRAMES;
+        self.draw_frame(dog, (frame, DOG_SITTING_ROW), position, facing_left);
+    }
+
+    /// Draws the frame at `(column, row)` of a sheet. The art looks to the right.
+    fn draw_frame(
+        &self,
+        dog: usize,
+        (column, row): (usize, usize),
+        position: (f32, f32),
+        facing_left: bool,
+    ) {
         let source = Rect::new(
-            frame as f32 * TILE_SIZE,
-            DOG_SITTING_ROW as f32 * TILE_SIZE,
+            column as f32 * TILE_SIZE,
+            row as f32 * TILE_SIZE,
             TILE_SIZE,
             TILE_SIZE,
         );
         draw_texture_ex(
-            &self.texture,
-            column as f32 * TILE_SIZE,
-            row as f32 * TILE_SIZE,
+            &self.colors[dog % self.colors.len()],
+            (position.0 * TILE_SIZE).round(),
+            (position.1 * TILE_SIZE).round(),
             WHITE,
             DrawTextureParams {
                 source: Some(source),
+                flip_x: facing_left,
                 ..Default::default()
             },
         );
@@ -407,7 +480,7 @@ fn draw_signs(map: &Map) {
             let name = text::sign(*place);
             let width = measure_text(name, None, 16, 1.0).width.ceil();
             let x = ((column as f32 + 0.5) * TILE_SIZE - width / 2.0).round();
-            let y = (row as f32 - 1.5) * TILE_SIZE;
+            let y = (row as f32 - 2.5) * TILE_SIZE;
             draw_rectangle(x - 3.0, y, width + 6.0, 13.0, DIALOG_BORDER);
             draw_text(name, x, y + 10.0, 16.0, DIALOG_FILL);
         }

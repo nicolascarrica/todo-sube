@@ -15,7 +15,7 @@ mod text;
 mod tile;
 mod wallet;
 
-use game::{Game, Job, State, NEIGHBOR, START};
+use game::{Game, Job, State, START};
 use macroquad::prelude::*;
 use macroquad::rand;
 use player::{Direction, Player};
@@ -107,17 +107,7 @@ async fn main() {
         let position = game.visual_position();
         set_camera(&render::world_camera(&canvas, position));
         clear_background(BLACK);
-        sheet.draw_world(
-            &game.map,
-            NEIGHBOR,
-            game.player.facing,
-            position,
-            game.walk_frame(),
-            get_time(),
-        );
-        if let Some(at) = game.dogs.and_then(|walk| walk.loose) {
-            dog_sheet.draw(at, get_time());
-        }
+        sheet.draw_world(&game, &dog_sheet, get_time());
 
         // 2. Draw what stays fixed on screen: money, dialogs and encounters.
         set_camera(&render::screen_camera(&canvas, 0.0, 0.0));

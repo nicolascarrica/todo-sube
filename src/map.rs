@@ -19,7 +19,7 @@ pub type Map = [[Tile; MAP_COLS]; MAP_ROWS];
 /// `l` lamp  `b` bench  `t` bin  `s` bus stop  `c` yellow car  `r` red car
 const TOWN: [&str; MAP_ROWS] = [
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TT.......TT........T........T...T........T...T",
+    "TT.#####.TT.%%%%%..T.#######T..%%%%%..#####..T",
     "T..#####....%%%%%....#######...%%%%%..#####..T",
     "T..#####....%%%%%....#######...%%%%%..#####..T",
     "T..##H##.b..%%K%%..t.###V###...%%P%%..##Q##..T",
@@ -28,7 +28,7 @@ const TOWN: [&str; MAP_ROWS] = [
     "T---------zz------------zz-------------zz----T",
     "T====r====zz=======c====zz=======c=====zz====T",
     "T..l....l....s.l......l....l.....l....s....l.T",
-    "T............................................T",
+    "T..............%%%%%..#####....#####.........T",
     "T.Tggg.b.gggT..%%%%%..#####....#####..gggggg.T",
     "T..gggwwwggg...%%%%%..#####....#####..ggwwgg.T",
     "T.TgggwwwgggTt.%%B%%..##E##....##C##..ggwwgg.T",

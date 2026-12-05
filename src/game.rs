@@ -79,6 +79,20 @@ pub const START: (usize, usize) = (5, 5);
 /// How many activities the player can do before having to sleep.
 const DAILY_ENERGY: u32 = 2;
 
+/// How many past tiles are remembered: enough for three dogs in a row.
+const TRAIL_LENGTH: usize = 4;
+
+/// A dog walking behind the player, ready to be drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Follower {
+    /// Index into `dogs::OWNERS`, so each dog keeps its own color.
+    pub dog: usize,
+    /// In tiles, fractional while moving.
+    pub position: (f32, f32),
+    pub moving: bool,
+    pub facing_left: bool,
+}
+
 /// A step in progress. `Player` already holds the destination tile.
 #[derive(Debug, Clone, Copy)]
 struct Step {
@@ -94,6 +108,8 @@ pub struct Game {
     pub state: State,
     step: Option<Step>,
     steps_taken: u32,
+    /// The tiles the player just left, the most recent first.
+    trail: [(usize, usize); TRAIL_LENGTH],
     pub errand: Errand,
     pub flyers: Flyers,
     flyer_rounds_completed: u32,
@@ -119,8 +135,10 @@ pub struct Game {
 
 impl Game {
     pub fn new(map: Map, player: Player) -> Self {
+        let trail = [(player.column, player.row); TRAIL_LENGTH];
         Game {
             map,
+            trail,
             player,
             state: State::Walking,
             step: None,
@@ -200,6 +218,8 @@ impl Game {
 
         let from = (self.player.column, self.player.row);
         if self.player.try_move(direction, &self.map) {
+            self.trail.rotate_right(1);
+            self.trail[0] = from;
             self.step = Some(Step {
                 from,
                 progress: 0.0,
@@ -354,6 +374,7 @@ impl Game {
         self.expanded = true;
         self.map = town();
         self.player = Player::new(33, 5);
+        self.trail = [(33, 5); TRAIL_LENGTH];
         self.step = None;
         self.energy = DAILY_ENERGY;
         self.state = State::Walking;
@@ -468,6 +489,38 @@ impl Game {
                 )
             }
         }
+    }
+
+    /// The leashed dogs, each one a tile behind the one in front.
+    pub fn followers(&self) -> Vec<Follower> {
+        let Some(walk) = self.dogs else {
+            return Vec::new();
+        };
+        let to_tiles = |(column, row): (usize, usize)| (column as f32, row as f32);
+        walk.leashed()
+            .enumerate()
+            .map(|(place_in_line, dog)| {
+                let end = to_tiles(self.trail[place_in_line]);
+                let start = match self.step {
+                    Some(_) => to_tiles(self.trail[place_in_line + 1]),
+                    None => end,
+                };
+                let progress = self.step.map_or(1.0, |step| step.progress);
+                let ahead = match place_in_line {
+                    0 => self.player.column,
+                    _ => self.trail[place_in_line - 1].0,
+                };
+                Follower {
+                    dog,
+                    position: (
+                        start.0 + (end.0 - start.0) * progress,
+                        start.1 + (end.1 - start.1) * progress,
+                    ),
+                    moving: start != end,
+                    facing_left: (ahead as f32) < end.0,
+                }
+            })
+            .collect()
     }
 
     /// Animation frame: 0 is standing, 1 and 2 are each foot forward.
@@ -808,6 +861,20 @@ mod tests {
         game.arrive_at(Place::Vet);
         game.arrive_at(Place::Pizzeria);
         assert_eq!(game.delivery, None);
+    }
+
+    #[test]
+    fn a_picked_up_dog_follows_one_tile_behind() {
+        let mut game = game_below_door();
+        let mut walk = DogWalk::new(0);
+        walk.pick_up(Place::Chalet);
+        game.dogs = Some(walk);
+        full_step(&mut game, Direction::Right);
+        assert_eq!(game.followers()[0].position, (3.0, 5.0));
+        game.walk(Direction::Right);
+        game.update(STEP_SECONDS / 2.0);
+        assert_eq!(game.followers()[0].position, (3.5, 5.0));
+        assert!(game.followers()[0].moving);
     }
 
     #[test]

@@ -4,7 +4,7 @@ use crate::tile::Place;
 pub const OWNERS: [Place; 3] = [Place::Chalet, Place::Building, Place::Bank];
 
 /// Where a runaway dog can end up sitting, as (column, row). Each walk uses the next one.
-pub const HIDEOUTS: [(usize, usize); 3] = [(4, 14), (41, 14), (22, 10)];
+pub const HIDEOUTS: [(usize, usize); 3] = [(4, 14), (41, 14), (28, 10)];
 
 /// One walk: pick up every dog, and fetch the one that runs away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,6 +13,8 @@ pub struct DogWalk {
     picked: [bool; 3],
     /// Where the runaway dog is sitting, while it is loose.
     pub loose: Option<(usize, usize)>,
+    /// Which dog is the one that runs away: the first one picked up.
+    runaway: usize,
     /// How many walks came before this one.
     number: usize,
 }
@@ -22,6 +24,7 @@ impl DogWalk {
         DogWalk {
             picked: [false; 3],
             loose: None,
+            runaway: 0,
             number,
         }
     }
@@ -35,8 +38,10 @@ impl DogWalk {
         if self.picked[index] {
             return false;
         }
+        let first = self.picked.iter().position(|picked| *picked);
         self.picked[index] = true;
         if self.picked.iter().filter(|picked| **picked).count() == 2 {
+            self.runaway = first.unwrap_or(index);
             self.loose = Some(HIDEOUTS[self.number % HIDEOUTS.len()]);
         }
         true
@@ -49,6 +54,16 @@ impl DogWalk {
         }
         self.loose = None;
         true
+    }
+
+    /// The dogs walking with the player, as indexes into `OWNERS`.
+    pub fn leashed(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..OWNERS.len()).filter(|&dog| self.picked[dog] && Some(dog) != self.loose_dog())
+    }
+
+    /// Which dog is running free, if any.
+    pub fn loose_dog(&self) -> Option<usize> {
+        self.loose.map(|_| self.runaway)
     }
 
     /// The next door to visit, if any dog is still waiting.
@@ -78,6 +93,18 @@ mod tests {
         assert_eq!(walk.loose, None);
         assert!(walk.pick_up(OWNERS[1]));
         assert_eq!(walk.loose, Some(HIDEOUTS[0]));
+    }
+
+    #[test]
+    fn the_runaway_leaves_the_leash_until_caught() {
+        let mut walk = DogWalk::new(0);
+        walk.pick_up(OWNERS[2]);
+        assert_eq!(walk.leashed().collect::<Vec<_>>(), [2]);
+        walk.pick_up(OWNERS[0]);
+        assert_eq!(walk.loose_dog(), Some(2));
+        assert_eq!(walk.leashed().collect::<Vec<_>>(), [0]);
+        walk.catch(HIDEOUTS[0]);
+        assert_eq!(walk.leashed().collect::<Vec<_>>(), [0, 2]);
     }
 
     #[test]
