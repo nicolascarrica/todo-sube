@@ -4,7 +4,7 @@ A top-down RPG in the style of the Game Boy Advance era that satirizes everyday 
 
 The title is a pun: "todo sube" means "everything goes up", and SUBE is also the name of a public transport card.
 
-> **Status:** early prototype. The in-game text is in Rioplatense Spanish.
+> **Play it in your browser: [pati17.itch.io/todo-sube](https://pati17.itch.io/todo-sube)** (free). The in-game text is in Rioplatense Spanish.
 
 | The neighborhood | An encounter |
 |---|---|

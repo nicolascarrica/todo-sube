@@ -94,7 +94,7 @@ Done so far: economy, errand, flyers, pizza, dog walk, arbolito, quiniela, vehic
 
 First full playthrough without shortcuts (Nicolas, 2026-12-05): house bought on **day 7**. His feedback: the neighbor's errand every day made it too easy; wanted varied tasks, sound, a city that changes daily, a cell phone, and people on the street who try to get your money.
 
-All of that was added on 2026-12-05 and is **waiting for his playtest**: rotating errands; `street.rs` (crypto seller, fixer, snatcher who only takes pesos; one a day from day 2); `phone.rs` (P; cracked phone misreads the dollar 1 in 4 mornings; new phone sold at the supermarket buys dollars with a 5% fee; calls offer a job for the day); `city.rs` (parked cars and bystanders change daily); `sound.rs` + `speaker.rs` (square-wave effects and a loop composed in code, no sound files; S mutes). The macroquad `audio` feature was turned on for this.
+All of that was added on 2026-12-05 and was **playtested OK (2026-12-23)**: rotating errands; `street.rs` (crypto seller, fixer, snatcher who only takes pesos; one a day from day 2); `phone.rs` (P; cracked phone misreads the dollar 1 in 4 mornings; new phone sold at the supermarket buys dollars with a 5% fee; calls offer a job for the day); `city.rs` (parked cars and bystanders change daily); `sound.rs` + `speaker.rs` (square-wave effects and a loop composed in code, no sound files; S mutes). The macroquad `audio` feature was turned on for this.
 
 Debug keys: F1 level, F2 money, F3 energy, F4 stranger ahead, F5 phone call, F6 ending.
 
@@ -102,16 +102,20 @@ Playtest feedback (2026-12-05), fixed: dogs now come from three of five homes th
 
 **Publishing plan (Nicolas agreed 2026-12-05):** close the game with a good ending, publish on itch.io (Spanish, pay what you want), gather opinions, then decide about CrazyGames for ad revenue (needs English, PEGI 12, their SDK after being selected; the quiniela and the arbolito may be a problem).
 
+itch.io: username **pati17** (account created 2026-12-23; **published 2026-12-23 at https://pati17.itch.io/todo-sube**, HTML5 embed 960×640, free with optional tip, cover in `docs/cover.png`). Price: free with optional tip (pay what you want, no minimum), decided 2026-12-23. Page copy is in `docs/itch-page.md`. Upload `dist/todo-sube-web.zip` as an HTML project (built 2026-12-23).
+
 Web build works (`build-web.ps1`); Nicolas confirmed it runs in the browser with music (2026-12-05).
 
 Next:
 1. (Done 2026-12-05) Final screen, summary (days, jobs, pesos lost on the street) and "play again".
-2. Tune balance from his next playthrough.
-3. itch.io page (disclose the AI-made bike and motorbike art).
+2. (Done) Playtest of the 2026-12-05 additions went well (Nicolas, confirmed 2026-12-23); balance stays as is.
+3. (Done 2026-12-23) itch.io page published, AI art disclosed.
+4. Share the link, gather opinions (comments on the page), then decide about CrazyGames. <- current step
+5. Better cover (new screenshot with bike/car/encounter).
 
 ## Open questions
 
-- Check that "Todo Sube" isn't already used by another game (itch.io / Google).
+- (Resolved 2026-12-23) "Todo Sube" name checked by Nicolas on itch.io and Google: no other game uses it.
 - How does the player get new objects (find, buy, win from encounters)?
 - How do stages advance (time, story events, money)?
 
