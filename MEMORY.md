@@ -113,7 +113,7 @@ Next:
 4. Share the link, gather opinions (comments on the page), then decide about CrazyGames. <- current step
 5. Better cover (new screenshot with bike/car/encounter).
 
-Started 2026-12-24: **touch controls** for phones (arrows, A, phone, mate; mute can wait). Done: buttons drawn and wired (`input.rs`, `ui::draw_touch_buttons`); they appear after the first touch, in debug the mouse counts as a finger. Next: Nicolas tests on a real phone (also check that sound starts), then upload the new zip and mark the itch page as mobile friendly. Later ideas: itch.io "Made with" and controls text, devlog, share, README GIF, interview answer on splitting `game.rs`.
+Started 2026-12-24: **touch controls** for phones (arrows, A, phone, mate; mute can wait). Done: buttons drawn and wired (`input.rs`, `ui::draw_touch_buttons`); they appear after the first touch, in debug the mouse counts as a finger. Nicolas tried it and said it works well (2026-12-24). Next: he pastes the controls text (`docs/itch-page.md`) into the itch page and fills "Made with" (Rust, macroquad); then devlog, share, README GIF, interview answer on splitting `game.rs`.
 
 ## Open questions
 

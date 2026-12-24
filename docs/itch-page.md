@@ -21,4 +21,13 @@ Recién terminaste el secundario y tenés un objetivo: comprar tu casa. Hacé tr
 
 Humor argentino, sin políticos ni marcas reales.
 
+**Controles**
+
+- Flechas: caminar y moverte en los menús
+- Z, Enter o espacio: hablar y confirmar
+- M: tomar un mate
+- P: celular
+- S: sonido
+- En el celular: tocá la pantalla y aparecen los botones
+
 *Arte: Kenney (CC0), Jason of GDN (CC0). La bici y la moto fueron generadas con IA.*
