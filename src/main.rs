@@ -10,8 +10,6 @@ mod encounter;
 mod errand;
 mod flyers;
 mod game;
-// Temporary allow: touch buttons are not wired to the game yet.
-#[allow(dead_code)]
 mod input;
 mod map;
 mod phone;
@@ -28,6 +26,7 @@ mod vehicle;
 mod wallet;
 
 use game::{Game, Job, State};
+use input::{Button, Pad};
 use macroquad::prelude::*;
 use macroquad::rand;
 use player::Direction;
@@ -42,29 +41,45 @@ fn confirm_pressed() -> bool {
     is_key_pressed(KeyCode::Z) || is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space)
 }
 
-const ARROWS: [(KeyCode, Direction); 4] = [
-    (KeyCode::Up, Direction::Up),
-    (KeyCode::Down, Direction::Down),
-    (KeyCode::Left, Direction::Left),
-    (KeyCode::Right, Direction::Right),
+const ARROWS: [(KeyCode, Button, Direction); 4] = [
+    (KeyCode::Up, Button::Up, Direction::Up),
+    (KeyCode::Down, Button::Down, Direction::Down),
+    (KeyCode::Left, Button::Left, Direction::Left),
+    (KeyCode::Right, Button::Right, Direction::Right),
 ];
 
-/// The arrow key pressed during this frame, if any.
-fn pressed_arrow() -> Option<Direction> {
+/// The arrow key or button pressed during this frame, if any.
+fn pressed_arrow(pad: &Pad) -> Option<Direction> {
     ARROWS
         .iter()
-        .find(|(key, _)| is_key_pressed(*key))
-        .map(|(_, direction)| *direction)
+        .find(|(key, button, _)| is_key_pressed(*key) || pad.just_pressed(*button))
+        .map(|(_, _, direction)| *direction)
 }
 
-/// The arrow key being used to walk. A new press wins over held keys.
-fn direction_input() -> Option<Direction> {
-    pressed_arrow().or_else(|| {
+/// The arrow being used to walk. A new press wins over held ones.
+fn direction_input(pad: &Pad) -> Option<Direction> {
+    pressed_arrow(pad).or_else(|| {
         ARROWS
             .iter()
-            .find(|(key, _)| is_key_down(*key))
-            .map(|(_, direction)| *direction)
+            .find(|(key, button, _)| is_key_down(*key) || pad.is_down(*button))
+            .map(|(_, _, direction)| *direction)
     })
+}
+
+/// Where the fingers are, in the same units as the window size.
+fn fingers() -> Vec<Vec2> {
+    // macroquad gives touches in physical pixels, unlike everything else.
+    let dpi = macroquad::miniquad::window::dpi_scale();
+    let mut points: Vec<Vec2> = touches()
+        .iter()
+        .filter(|touch| touch.phase != TouchPhase::Cancelled)
+        .map(|touch| touch.position / dpi)
+        .collect();
+    // To try the buttons without a phone, debug builds take the mouse too.
+    if cfg!(debug_assertions) && is_mouse_button_down(MouseButton::Left) {
+        points.push(mouse_position().into());
+    }
+    points
 }
 
 fn window_conf() -> Conf {
@@ -94,23 +109,35 @@ async fn main() {
 
     let mut speaker = Speaker::new().await;
 
+    let mut pad = Pad::default();
+    // The buttons stay hidden until someone touches the screen.
+    let mut touch_used = false;
+
     loop {
+        let points = fingers();
+        touch_used |= !points.is_empty();
+        let buttons = input::layout(screen_width(), screen_height());
+        // Hidden buttons cannot be pressed: the first touch only shows them.
+        if touch_used {
+            pad.update(&buttons, &points);
+        }
+
         let before = game.state;
         game.update(get_frame_time());
-        if let Some(direction) = direction_input() {
+        if let Some(direction) = direction_input(&pad) {
             game.walk(direction);
         }
         // Menus react to new presses only, not to held keys.
-        if let Some(direction) = pressed_arrow() {
+        if let Some(direction) = pressed_arrow(&pad) {
             game.navigate(direction);
         }
-        if is_key_pressed(KeyCode::M) {
+        if is_key_pressed(KeyCode::M) || pad.just_pressed(Button::Mate) {
             game.drink_mate();
         }
-        if is_key_pressed(KeyCode::P) {
+        if is_key_pressed(KeyCode::P) || pad.just_pressed(Button::Phone) {
             game.use_phone();
         }
-        if confirm_pressed() {
+        if confirm_pressed() || pad.just_pressed(Button::A) {
             game.confirm((rand::gen_range(0, 100), rand::gen_range(0, 100)));
         }
 
@@ -224,7 +251,15 @@ async fn main() {
         // 3. Draw the canvas onto the window, scaled up.
         set_default_camera();
         clear_background(BLACK);
-        render::draw_to_window(&canvas.texture);
+        let side = if touch_used {
+            input::side_width(screen_width(), screen_height())
+        } else {
+            0.0
+        };
+        render::draw_to_window(&canvas.texture, side);
+        if touch_used {
+            ui::draw_touch_buttons(&buttons, &pad);
+        }
 
         next_frame().await;
     }

@@ -50,6 +50,8 @@ The title is a pun: "todo sube" means "everything goes up", and SUBE is also the
 | S | Sound on and off |
 | Z, Enter or Space | Talk to who you are facing, confirm, close dialogs |
 
+On a phone or tablet, buttons for the arrows, Z, P and M appear after the first touch.
+
 Debug builds (`cargo run`) also have test shortcuts: F1 goes up one level, F2 gives pesos and dollars, F3 refills energy, F4 puts a stranger ahead, F5 makes the phone ring, F6 jumps to the ending.
 
 ## Run it

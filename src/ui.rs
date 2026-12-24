@@ -4,6 +4,8 @@
 
 use macroquad::prelude::*;
 
+use crate::input::{Button, Pad};
+
 use crate::render::{GAME_HEIGHT, GAME_WIDTH};
 use crate::text;
 
@@ -48,6 +50,51 @@ pub fn write(message: &str, x: f32, baseline: f32, color: Color) {
 /// How wide a line of text is, in game pixels.
 pub fn text_width(message: &str) -> f32 {
     measure_text(message, None, FONT_SIZE, 1.0 / CANVAS_SCALE).width
+}
+
+/// The on-screen buttons, drawn over the window itself and not on the canvas.
+/// Their letters are the keys that the game texts already mention.
+pub fn draw_touch_buttons(buttons: &[(Button, Rect)], pad: &Pad) {
+    for &(button, area) in buttons {
+        let alpha = if pad.is_down(button) { 0.65 } else { 0.35 };
+        let color = Color::new(PAPER.r, PAPER.g, PAPER.b, alpha);
+        let center = area.center();
+        let half = area.w / 2.0;
+        draw_circle(center.x, center.y, half * 0.95, color);
+
+        let label = match button {
+            Button::A => "Z",
+            Button::Phone => "P",
+            Button::Mate => "M",
+            Button::Up | Button::Down | Button::Left | Button::Right => {
+                let toward = match button {
+                    Button::Up => vec2(0.0, -1.0),
+                    Button::Down => vec2(0.0, 1.0),
+                    Button::Left => vec2(-1.0, 0.0),
+                    _ => vec2(1.0, 0.0),
+                };
+                let side = toward.perp() * half * 0.45;
+                let base = center - toward * half * 0.25;
+                let tip = center + toward * half * 0.5;
+                draw_triangle(tip, base + side, base - side, INK);
+                continue;
+            }
+        };
+        // Whole multiples of the preloaded size stay sharp and need no new letters.
+        let scale = (area.h * 0.8 / f32::from(FONT_SIZE)).round().max(1.0);
+        let size = measure_text(label, None, FONT_SIZE, scale);
+        draw_text_ex(
+            label,
+            center.x - size.width / 2.0,
+            center.y + size.offset_y / 2.0,
+            TextParams {
+                font_size: FONT_SIZE,
+                font_scale: scale,
+                color: INK,
+                ..Default::default()
+            },
+        );
+    }
 }
 
 /// A rectangle with its corner pixels cut off.

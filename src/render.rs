@@ -912,14 +912,25 @@ fn draw_waves(x: f32, y: f32, time: f64) {
 
 /// Draws the virtual screen onto the window, centered and scaled by a whole number
 /// so every game pixel has the same size. The unused area stays black.
-pub fn draw_to_window(screen: &Texture2D) {
+/// `side` is the room kept free on the left and on the right.
+pub fn draw_to_window(screen: &Texture2D, side: f32) {
     let canvas = vec2(GAME_WIDTH, GAME_HEIGHT) * CANVAS_SCALE;
-    let fit = f32::min(screen_width() / canvas.x, screen_height() / canvas.y);
+    let fit = f32::min(
+        (screen_width() - side * 2.0) / canvas.x,
+        screen_height() / canvas.y,
+    );
     // A window smaller than the canvas shrinks it instead of cutting it.
     let scale = if fit < 1.0 { fit } else { fit.floor() };
     let size = canvas * scale;
     let x = ((screen_width() - size.x) / 2.0).floor();
     let y = ((screen_height() - size.y) / 2.0).floor();
+
+    // Skipping whole pixels would break the letters, so blend them when shrinking.
+    screen.set_filter(if scale < 1.0 {
+        FilterMode::Linear
+    } else {
+        FilterMode::Nearest
+    });
 
     draw_texture_ex(
         screen,
