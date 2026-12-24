@@ -21,7 +21,7 @@ Recién terminaste el secundario y tenés un objetivo: comprar tu casa. Hacé tr
 
 Humor argentino, sin políticos ni marcas reales.
 
-**Controles**
+### Controles
 
 - Flechas: caminar y moverte en los menús
 - Z, Enter o espacio: hablar y confirmar
