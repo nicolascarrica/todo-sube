@@ -10,6 +10,9 @@ mod encounter;
 mod errand;
 mod flyers;
 mod game;
+// Temporary allow: touch buttons are not wired to the game yet.
+#[allow(dead_code)]
+mod input;
 mod map;
 mod phone;
 mod player;

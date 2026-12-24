@@ -113,6 +113,8 @@ Next:
 4. Share the link, gather opinions (comments on the page), then decide about CrazyGames. <- current step
 5. Better cover (new screenshot with bike/car/encounter).
 
+Started 2026-12-24: **touch controls** for phones (arrows, A, phone, mate; mute can wait). Done: `input.rs` (`Button`, `button_at`, tested). Next: read `touches()`, then draw the buttons and wire them in `main.rs`. Later ideas: itch.io "Made with" and controls text, devlog, share, README GIF, interview answer on splitting `game.rs`.
+
 ## Open questions
 
 - (Resolved 2026-12-23) "Todo Sube" name checked by Nicolas on itch.io and Google: no other game uses it.
